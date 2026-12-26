@@ -1,6 +1,6 @@
 # Privacy
 
-IronLock is a local focus locker. It does not create an account, send telemetry, or upload information from this computer.
+IronLock is a local focus locker based on [po-azarakhsh/IronLocker](https://github.com/po-azarakhsh/IronLocker). It does not create an account, send telemetry, or upload information from this computer.
 
 ## What stays on the computer
 
