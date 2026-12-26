@@ -1,7 +1,7 @@
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.9.2
+AppVersion=1.9.3
 AppPublisher=IronLock
 DefaultDirName={code:InstallRoot}
 DisableDirPage=yes
@@ -68,13 +68,56 @@ begin
   SaveStringToFile(ExpandConstant('{app}\mode.txt'), InstallModeName, False);
 end;
 
+function CmdHas(Flag: String): Boolean;
+begin
+  Result := Pos(Uppercase(Flag), Uppercase(GetCmdTail)) > 0;
+end;
+
+function FullProtectionParams: String;
+begin
+  Result := '/MODE=full /ALLUSERS /IRONLOCKRELAUNCH=1';
+  if CmdHas('/VERYSILENT') then Result := Result + ' /VERYSILENT'
+  else if CmdHas('/SILENT') then Result := Result + ' /SILENT';
+  if CmdHas('/NORESTART') then Result := Result + ' /NORESTART';
+  if CmdHas('/CLOSEAPPLICATIONS') then Result := Result + ' /CLOSEAPPLICATIONS';
+  if CmdHas('/SUPPRESSMSGBOXES') then Result := Result + ' /SUPPRESSMSGBOXES';
+  if ExpandConstant('{param:TASKS|}') <> '' then
+    Result := Result + ' /TASKS="' + ExpandConstant('{param:TASKS}') + '"';
+end;
+
+function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): Integer;
+  external 'ShellExecuteW@shell32.dll stdcall';
+
+function RelaunchFullProtection: Boolean;
+var
+  ResultCode: Integer;
+  Operation: String;
+begin
+  if IsAdmin then Operation := 'open' else Operation := 'runas';
+  { Inno Setup blocks ShellExec from launching Setup itself, so no UAC prompt appears. }
+  ResultCode := ShellExecute(0, Operation, ExpandConstant('{srcexe}'), FullProtectionParams, '', SW_SHOW);
+  Result := ResultCode > 32;
+end;
+
 function InitializeSetup: Boolean;
 var
   Mode: String;
 begin
   Mode := ExpandConstant('{param:MODE|}');
-  FullMode := (Mode = 'full') or ((Mode = '') and IsAdmin);
-  if Mode = 'user' then FullMode := False;
+  if Mode = 'user' then
+  begin
+    FullMode := False;
+    Result := True;
+    Exit;
+  end;
+  FullMode := (Mode = 'full') or ((Mode = '') and IsAdminInstallMode);
+  if (Mode = 'full') and not IsAdminInstallMode then
+  begin
+    if CmdHas('/IRONLOCKRELAUNCH') or not RelaunchFullProtection then
+      MsgBox('Windows did not approve administrator rights for full protection.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
   Result := True;
 end;
 
@@ -95,25 +138,14 @@ begin
   Result := (PageID = ModePage.ID) and (ExpandConstant('{param:MODE|}') <> '');
 end;
 
-function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): Integer;
-  external 'ShellExecuteW@shell32.dll stdcall';
-
 function NextButtonClick(CurPageID: Integer): Boolean;
-var
-  ResultCode: Integer;
-  Params: String;
 begin
   Result := True;
   if CurPageID <> ModePage.ID then Exit;
   FullMode := ModePage.SelectedValueIndex = 0;
-  if FullMode and not IsAdmin then
+  if FullMode and not IsAdminInstallMode then
   begin
-    Params := '/MODE=full /ALLUSERS';
-    if ExpandConstant('{param:TASKS|}') <> '' then
-      Params := Params + ' /TASKS="' + ExpandConstant('{param:TASKS}') + '"';
-    { Inno Setup blocks ShellExec from launching Setup itself, so no UAC prompt appears. }
-    ResultCode := ShellExecute(WizardForm.Handle, 'runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW);
-    if ResultCode > 32 then
+    if RelaunchFullProtection then
       WizardForm.Close
     else
       MsgBox('Windows did not approve administrator rights for full protection. Choose This account only, or try Full protection again and approve the prompt.', mbError, MB_OK);
@@ -170,6 +202,39 @@ begin
   Result := Invoke('{app}\IronLock.Service.exe', Parameters);
 end;
 
+procedure CloseIronLockApp;
+var
+  Ret, Attempt: Integer;
+begin
+  { Closing the window only hides IronLock, and Setup does not replace the this-account files. }
+  for Attempt := 1 to 8 do
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM IronLock.App.exe', '', SW_HIDE, ewWaitUntilTerminated, Ret);
+    if Ret <> 0 then Exit;
+    Sleep(400);
+  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM IronLock.App.exe', '', SW_HIDE, ewWaitUntilTerminated, Ret);
+end;
+
+procedure RemoveUserInstall;
+var
+  UserDir, UserExe: String;
+  Ret: Integer;
+begin
+  UserDir := ExpandConstant('{localappdata}\Programs\IronLock');
+  UserExe := UserDir + '\IronLock.Service.exe';
+  CloseIronLockApp;
+  if FileExists(UserExe) then
+    Exec(UserExe, '--user-stop', UserDir, SW_HIDE, ewWaitUntilTerminated, Ret);
+  { A nested uninstaller cannot run while Setup holds the installer mutex. }
+  DeleteFile(ExpandConstant('{userprograms}\IronLock.lnk'));
+  DeleteFile(ExpandConstant('{userdesktop}\IronLock.lnk'));
+  DeleteFile(ExpandConstant('{userstartup}\IronLock.lnk'));
+  if DirExists(UserDir) and not DelTree(UserDir, True, True, True) then
+    RaiseException('Unable to remove the this-account IronLock install.');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{352DB55D-E6B4-4493-9FF6-203639F6E6D2}_is1');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Existing: Boolean;
@@ -183,6 +248,7 @@ begin
       Worker('--user-stop');
     Exit;
   end;
+  RemoveUserInstall;
   Existing := Sc('query ' + ServiceName) = 0;
   ServicePath := ExpandConstant('{app}\IronLock.Service.exe');
   if Existing and FileExists(ServicePath) then

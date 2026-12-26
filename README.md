@@ -13,8 +13,8 @@ This project is based on [po-azarakhsh/IronLocker](https://github.com/po-azarakh
 ## Install
 
 1. Download [IronLock-Setup-x64.exe](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) from the [latest release](https://github.com/VahidDanesh/IronLock/releases/latest).
-2. Run the installer on your Windows desktop. Choose **Full protection** and approve the administrator prompt, or choose **This account only** if you cannot use administrator rights.
-3. Open **IronLock** from the Start menu. Full protection shows **Service active**. This-account protection shows **This account**. Keep the tray running for this-account installs.
+2. Run the installer on your Windows desktop. Choose **Full protection** and approve the administrator prompt, or choose **This account only** if you cannot use administrator rights. Full protection installs for the PC and replaces a this-account copy. Updates keep the same install type.
+3. Open **IronLock** from the Start menu. Full protection shows **Full protection**. This-account protection shows **This account**. Keep the tray running for this-account installs.
 
 The installer includes the .NET runtime. It is unsigned, so Windows may show a warning. Compare the file hash with [SHA256SUMS.txt](https://github.com/VahidDanesh/IronLock/releases/latest) if you want to verify the download.
 
@@ -36,7 +36,7 @@ Full protection changes this PC’s hosts file and browser policies while a lock
 - **Timer** tracks Focus and Break sessions that you start.
 - **Schedule** can lock a profile on a weekly timetable. A daily cap counts time while that profile’s apps or websites are in front. The remaining-time bar shows how much of that cap is left. Social apps that are on in the profile count toward the cap. At the limit, the profile locks until midnight.
 - **Usage** is optional and off by default. If you turn it on, IronLock stores only app names and website domains on this computer.
-- **Settings** can switch **Classic**, **Classic light**, **Dark**, **Light**, **Ocean**, or **Custom**. Custom lets you pick a dark or light base and an accent color. Settings can also check GitHub for a newer IronLock release when you click **Check for updates**. The installer hash is verified before Setup starts. Full protection asks for administrator approval. This-account updates do not.
+- **Settings** can switch **Classic**, **Classic light**, **Dark**, **Light**, **Ocean**, or **Custom**. Custom lets you pick a dark or light base and an accent color. Settings can also check GitHub for a newer IronLock release when you click **Check for updates**. The installer hash is verified before Setup starts. Full protection updates ask for administrator approval and stay on the machine install. This-account updates do not.
 - Leave the tray running for tab checks, reminders, daily caps, and the countdown.
 
 ![IronLock timer](docs/images/Timer.png)

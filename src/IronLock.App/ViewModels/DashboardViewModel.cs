@@ -19,7 +19,7 @@ internal sealed partial class DashboardViewModel : ObservableObject
     public void Update(State snapshot, bool simulation, bool userMode = false)
     {
         bool ok = string.IsNullOrEmpty(snapshot.Health);
-        Connection = simulation ? "Simulation" : ok ? userMode ? "This account" : "Service active" : "Needs attention";
+        Connection = simulation ? "Simulation" : ok ? userMode ? "This account" : "Full protection" : "Needs attention";
         Detail = simulation ? "Blocking is off" : ok ? userMode ? "Keep the tray running" : "Connected locally" : "Check dashboard";
 
         var day = DateOnly.FromDateTime(DateTime.Now);

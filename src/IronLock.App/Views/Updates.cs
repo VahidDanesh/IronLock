@@ -49,7 +49,7 @@ public partial class MainWindow
         if (!Confirm("Update IronLock?",
             "IronLock will download version " + pendingUpdate.Version +
             ", check the file hash, then close so Setup can replace the app." +
-            (client.UserMode ? "" : " Windows will ask for administrator approval."),
+            (InstallMode.User ? "" : " Windows will ask for administrator approval."),
             "Update"))
             return;
         action.IsEnabled = false;
@@ -57,7 +57,7 @@ public partial class MainWindow
         try
         {
             string installer = await AppUpdate.Download(pendingUpdate);
-            status.Text = client.UserMode
+            status.Text = InstallMode.User
                 ? "Starting Setup for this account."
                 : "Starting Setup. Approve the administrator prompt if Windows asks.";
             AppUpdate.Start(installer);

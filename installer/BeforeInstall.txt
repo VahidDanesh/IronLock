@@ -1,6 +1,6 @@
 IronLock Setup asks how to install.
 
-Full protection needs administrator approval. It installs a Windows service, and it can block apps and websites even after the window is closed.
+Full protection needs administrator approval. It installs a Windows service for the PC, replaces a this-account copy if one is present, and it can block apps and websites even after the window is closed. Updates keep the same install type.
 
 This account only does not need administrator approval. It installs for the signed-in user, closes matching apps, and closes blocked browser tabs while IronLock is running.
 

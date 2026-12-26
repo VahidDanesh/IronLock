@@ -61,13 +61,15 @@ internal static class AppUpdate
 
     public static void Start(string installer)
     {
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer)
+        var start = new System.Diagnostics.ProcessStartInfo(installer)
         {
             Arguments = InstallMode.User
                 ? "/CURRENTUSER /MODE=user /SILENT /NORESTART /CLOSEAPPLICATIONS"
                 : "/ALLUSERS /MODE=full /SILENT /NORESTART /CLOSEAPPLICATIONS",
             UseShellExecute = true
-        });
+        };
+        if (!InstallMode.User) start.Verb = "runas";
+        System.Diagnostics.Process.Start(start);
     }
 
     private static HttpClient Client(TimeSpan timeout)
