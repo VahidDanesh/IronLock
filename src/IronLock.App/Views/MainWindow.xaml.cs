@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly DashboardViewModel dashboard = new();
     private readonly Dictionary<Guid,TextBlock> times = [];
     private readonly Dictionary<Guid,BudgetMeter> budgetMeters = [];
+    private readonly Dictionary<Guid,TextBlock> budgetUsed = [];
     private readonly Dictionary<Guid,AllowanceHudWindow> huds = [];
     private BlockProfile? draft;
     private int section;
@@ -157,7 +158,8 @@ public partial class MainWindow : Window
         { huds[key].Close(); huds.Remove(key); }
         foreach(var b in state.Budgets)
         {
-            if (times.TryGetValue(b.Id,out var t)) t.Text=Clock(Math.Max(0,b.Minutes*60-b.Used))+" left";
+            if (times.TryGetValue(b.Id,out var t)) t.Text=CapLeft(b.Minutes*60-b.Used);
+            if (budgetUsed.TryGetValue(b.Id,out var used)) used.Text=CapUsed(b.Used,b.Minutes);
             if (budgetMeters.TryGetValue(b.Id,out var meter)) meter.Update(b.Used,b.Minutes);
         }
     }
@@ -191,7 +193,7 @@ public partial class MainWindow : Window
     private void Draw()
     {
         if (PresetReorder.Dragging) return;
-        ring=null; allowance=null; times.Clear(); budgetMeters.Clear();
+        ring=null; allowance=null; times.Clear(); budgetMeters.Clear(); budgetUsed.Clear();
         Nav.Children.Clear();
         Body.IsEnabled=HeaderAction.IsEnabled=online || PersonalPage;
         foreach(int i in new[]{0,1,2,TimerPage,3,UsagePage,SettingsPage})
@@ -397,6 +399,19 @@ public partial class MainWindow : Window
         var rules=draft!=null && draft.Id==Selected.Id ? draft : p;
         right.Children.Add(Pair(Text($"{rules.Apps.Length} apps, {rules.Sites.Length} sites",13,"Dim"),Link("Add rules",()=>Navigate(1))).Space(t:12));
         body.Children.Add(Columns(18,Surface(left),Surface(right)));
+        if (state.Budgets.Find(b=>b.ProfileId==Selected.Id) is { } cap)
+        {
+            int leftSeconds=Math.Max(0,cap.Minutes*60-cap.Used);
+            times[cap.Id]=Text(CapLeft(leftSeconds),22,"Ink",true);
+            budgetMeters[cap.Id]=new BudgetMeter();
+            budgetMeters[cap.Id].Update(cap.Used,cap.Minutes);
+            budgetUsed[cap.Id]=Text(CapUsed(cap.Used,cap.Minutes),13,"Dim");
+            body.Children.Add(Surface(Stack(
+                Pair(H("Daily cap"),Link("Change",()=>Navigate(2))).Space(b:10),
+                Pair(times[cap.Id],Text(cap.Minutes+" minutes a day",13,"Dim")),
+                budgetMeters[cap.Id].Space(t:10,b:8),
+                budgetUsed[cap.Id]),16).Space(t:16));
+        }
         foreach(var other in state.Sessions.Where(x=>x.Id!=s?.Id))
         {
             times[other.Id]=Text(Clock(other.Remaining),15,"Amber",true);

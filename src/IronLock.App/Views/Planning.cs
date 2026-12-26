@@ -38,31 +38,50 @@ public partial class MainWindow
         return box;
     }
 
+    internal static string CapLeft(int seconds)
+    {
+        seconds=Math.Max(0,seconds);
+        if (seconds>=3600) return $"{seconds/3600}h {seconds/60%60}m left";
+        if (seconds>=60) return $"{seconds/60} min left";
+        return seconds+"s left";
+    }
+
+    internal static string CapUsed(int used,int minutes)
+    {
+        used=Math.Max(0,used);
+        if (used<=0) return "0 of "+minutes+" minutes used today";
+        if (used<60) return "Less than a minute used today";
+        return used/60+" of "+minutes+" minutes used today";
+    }
+
     private FrameworkElement CapCard(AllowanceBudget budget)
     {
         var profile=Profile(budget.ProfileId);
         int left=Math.Max(0,budget.Minutes*60-budget.Used);
-        times[budget.Id]=Text(Clock(left)+" left",14,"Amber",true);
+        times[budget.Id]=Text(CapLeft(left),22,"Ink",true);
         budgetMeters[budget.Id]=new BudgetMeter();
         budgetMeters[budget.Id].Update(budget.Used,budget.Minutes);
+        budgetUsed[budget.Id]=Text(CapUsed(budget.Used,budget.Minutes),13,"Dim");
         var amount=Field(budget.Minutes.ToString(),4);
-        amount.Width=72;
+        amount.Width=88;
         amount.Name="DailyCapMinutes";
         var chips=Wrap(new[]{15,30,45,60,90}.Select(m=>Btn(m+" min",()=>_=SetCap(profile,m),budget.Minutes==m).Space(r:6,b:8)).ToArray());
         var body=Stack(
             Pair(Stack(Text(profile.Name,14,"Ink",true),Text(budget.Minutes+" minutes a day",13,"Dim").Space(t:3)),
-                Row(times[budget.Id],Link("Remove",()=>{
+                Link("Remove",()=>{
                     if(Confirm("Remove daily cap?",profile.Name+" will no longer lock at a daily limit.","Remove"))
                         _=Send(new(Op.RemoveBudget,budget.Id));
-                }).Space(l:10))),
-            Text(budget.Used/60+" of "+budget.Minutes+" minutes used today",13,"Dim").Space(t:10,b:6),
-            budgetMeters[budget.Id].Space(b:12),
+                })),
+            times[budget.Id].Space(t:12,b:8),
+            budgetMeters[budget.Id].Space(b:8),
+            budgetUsed[budget.Id].Space(b:14),
+            Text("Change the daily limit",13,"Dim",true).Space(b:8),
             chips,
             Pair(Hint(amount,"Minutes").Space(r:10),Btn("Change cap",()=>{
                 if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=SetCap(profile,n);
                 else Toast("Enter a number of minutes.");
             })));
-        return Surface(body,14,"Input",10).Space(b:10);
+        return body;
     }
 
     private FrameworkElement Schedule()
@@ -86,6 +105,7 @@ public partial class MainWindow
             }
             if(rules.Length==0) column.Children.Add(Center(Text("Add",13,"Muted")));
             var cell=Surface(column,9,"Input",11);
+            if (today) cell.BorderBrush=Brush("Accent");
             cell.ToolTip="Add hours on "+Day(d);
             return Tap(cell,()=>AddSchedule(d));
         }).ToArray();
@@ -123,45 +143,34 @@ public partial class MainWindow
         else
         {
             budgets.Children.Add(Text("Choose a daily limit for "+Selected.Name+".",13,"Dim").Space(b:8));
-            budgets.Children.Add(Wrap(new[]{15,30,45,60,90}.Select(m=>Btn(m+" min",()=>_=SetCap(Selected,m)).Space(r:6,b:8)).ToArray()));
+            budgets.Children.Add(Wrap(new[]{15,30,45,60,90}.Select(m=>Btn(m+" min",()=>_=SetCap(Selected,m),m==30).Space(r:6,b:8)).ToArray()));
+            budgets.Children.Add(Text("Or enter minutes",13,"Dim").Space(t:4,b:8));
             budgets.Children.Add(Pair(Hint(amount,"Minutes").Space(r:10),Btn("Set daily cap",()=>{
                 if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=SetCap(Selected,n);
                 else Toast("Enter a number of minutes.");
-            },true)).Space(t:4));
+            },true)));
         }
 
-        var others=state.Budgets.Where(b=>b.ProfileId!=Selected.Id && b.ProfileId!=social?.Id).ToArray();
+        var others=state.Budgets.Where(b=>b.ProfileId!=Selected.Id).ToArray();
         if (others.Length>0)
         {
             budgets.Children.Add(Text("Other profiles",13,"Dim",true).Space(t:8,b:8));
-            foreach(var b in others) budgets.Children.Add(CapCard(b));
+            foreach(var b in others) budgets.Children.Add(Surface(CapCard(b),14,"Input",10).Space(b:10));
         }
 
         FrameworkElement? socialCard=null;
-        if (socialOn)
-        {
-            var socialBody=Stack(H("Social apps"),
-                Text("Set a daily cap for "+Selected.Name+". Time in the social apps that are on counts. At the limit this profile locks until midnight.",13,"Dim").Space(t:7,b:12));
-            if (selectedCap!=null)
-                socialBody.Children.Add(Text(Selected.Name+" is already capped at "+selectedCap.Minutes+" minutes a day. Change it in Daily cap above.",13,"Dim"));
-            else socialBody.Children.Add(Wrap(
-                Btn("30 min",()=>_=SetCap(Selected,30),true).Space(r:6,b:8),
-                Btn("60 min",()=>_=SetCap(Selected,60)).Space(r:6,b:8),
-                Btn("90 min",()=>_=SetCap(Selected,90)).Space(b:8)));
-            socialCard=Surface(socialBody).Space(t:18);
-        }
-        else if (social!=null && social.Id!=Selected.Id)
+        if (!socialOn && social!=null && social.Id!=Selected.Id)
         {
             var socialCap=state.Budgets.Find(b=>b.ProfileId==social.Id);
             var socialBody=Stack(H("Social apps"),
                 Text("This profile does not include the social presets. Cap the Social apps profile, or turn those presets on here.",13,"Dim").Space(t:7,b:12));
-            if (socialCap!=null) socialBody.Children.Add(CapCard(socialCap));
+            if (socialCap!=null) socialBody.Children.Add(Surface(CapCard(socialCap),14,"Input",10));
             else socialBody.Children.Add(Wrap(
                 Btn("Open Social apps",()=>{ current=social.Id; draft=null; Draw(); },true).Space(r:6,b:8),
                 Btn("Edit profile",()=>Navigate(1)).Space(b:8)));
             socialCard=Surface(socialBody).Space(t:18);
         }
-        else
+        else if (!socialOn)
         {
             socialCard=Surface(Stack(H("Social apps"),
                 Text("Turn social presets on in this profile, then set a daily cap. Time in those apps counts toward the cap.",13,"Dim").Space(t:7,b:12),
@@ -305,9 +314,9 @@ internal sealed class BudgetMeter : Grid
 
     public BudgetMeter()
     {
-        Height=8;
-        Children.Add(new Border { Background=Brush("Line"), CornerRadius=new(4), Height=8 });
-        fill=new Border { Background=Brush("Accent"), CornerRadius=new(4), Height=8, HorizontalAlignment=HorizontalAlignment.Left };
+        Height=12;
+        Children.Add(new Border { Background=Brush("Line"), CornerRadius=new(6), Height=12 });
+        fill=new Border { Background=Brush("Accent"), CornerRadius=new(6), Height=12, HorizontalAlignment=HorizontalAlignment.Left };
         Children.Add(fill);
         SizeChanged+=(_,_)=>Paint();
     }
@@ -319,5 +328,10 @@ internal sealed class BudgetMeter : Grid
         Paint();
     }
 
-    private void Paint() => fill.Width=ActualWidth*Math.Clamp(used/(double)total,0,1);
+    private void Paint()
+    {
+        double remain=Math.Clamp(1-used/(double)total,0,1);
+        fill.Width=ActualWidth*remain;
+        fill.Background=Brush(remain<=0.1?"Red":remain<=0.25?"Amber":"Accent");
+    }
 }
