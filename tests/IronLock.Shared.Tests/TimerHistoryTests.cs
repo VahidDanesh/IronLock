@@ -74,15 +74,13 @@ public sealed class TimerHistoryTests
     }
 
     [Fact]
-    public void HistoryDoesNotDependOnVisibleRowsOrUsageRecording()
+    public void HistoryDoesNotDependOnVisibleRows()
     {
         using var store=new ActivityStore(":memory:");
-        store.SetEnabled(false);
         long? id=null;
         for(int i=0;i<32;i++)
             id=store.Switch(i%2==0?TimerAction.StartFocus:TimerAction.StopFocus,id,At(i*1000)).Active!.Id;
         store.Switch(TimerAction.StopBreak,id,At(32000));
-        store.ClearUsage();
         foreach(int page in new[]{0,2,1,0})
         {
             var history=store.Timers(page).HistoryAt(At(33000));

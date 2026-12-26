@@ -7,7 +7,7 @@ public enum Tier { Standard, Heavy, Frozen }
 public sealed record Allowance(int Minutes = 0, int Uses = 1, int CooldownMinutes = 0,
     bool Guard = true, bool NetFocus = false);
 
-public sealed record LockOptions(int Minutes = 60, Tier Tier = Tier.Heavy, Allowance? Pass = null,
+public sealed record LockOptions(int Minutes = 60, Tier Tier = Tier.Standard, Allowance? Pass = null,
     bool Emergency = false, string Confirmation = "", int Seconds = 0);
 
 public sealed class LockSession

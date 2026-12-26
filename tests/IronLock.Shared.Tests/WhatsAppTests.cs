@@ -24,7 +24,7 @@ public sealed class WhatsAppTests
     [InlineData("whatsapp.ROOT.exe")]
     public void AllDesktopVariantsAreSelectedByDefault(string name)
     {
-        var saved = BuiltInPresets.Seed()[0].Normalize();
+        var saved = BuiltInPresets.SocialDefault().Normalize();
         Assert.True(WhatsApp.Selected(saved));
         Assert.True(Blocks(saved, new(name)));
     }
@@ -92,7 +92,7 @@ public sealed class WhatsAppTests
     [Fact]
     public void WhatsAppPassCoversStoreAppAndRelockRestoresIt()
     {
-        var state=new State();
+        var state=TestState.Create();
         var now=DateTime.Today;
         LockTimerStateMachine.Apply(state,new(Op.Start,state.Profiles[0].Id,Options:new(Pass:new(5,Guard:false))),now);
         var session=Assert.Single(state.Sessions);

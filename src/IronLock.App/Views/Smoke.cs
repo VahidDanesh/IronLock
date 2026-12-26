@@ -39,13 +39,18 @@ public partial class MainWindow
                 if (error!=null) throw error;
             }
             Accept(await client.Send(new(Op.Status)),true);
+            if (Selected.Empty)
+            {
+                var social=BuiltInPresets.SocialDefault();
+                await Send(new(Op.SaveProfile,Profile:Selected with { Apps=social.Apps, Sites=social.Sites }));
+            }
             await Render("dashboard");
             await TestCustomDuration(Render);
             Modal("start",()=>StartDialog(Selected));
             Modal("weekly",()=>StartDialog(Selected,new(Guid.NewGuid(),Selected.Id,79,540,780,new(Pass:new(30)))));
             foreach(int i in new[]{1,2,3,SettingsPage}){Navigate(i);await Render(titles[i]);}
             Navigate(0);
-            await Send(new(Op.Start,Selected.Id,Options:new(60,Pass:new(30))));
+            await Send(new(Op.Start,Selected.Id,Options:new(60,Tier.Heavy,Pass:new(30))));
             var s=state.Sessions.Single();
             Modal("manage",()=>Manage(s));
             await Send(new(Op.Add,s.Id,new(){Sites=["reddit.com","www.linkedin.com"]}));
@@ -94,7 +99,7 @@ public partial class MainWindow
             Accept(await client.Send(new(Op.Status)),false);
             var after=state.Sessions.Single();
             if(after.Id!=s.Id || after.Tier!=Tier.Heavy || after.Bank!=0 || !after.Effective.Blocks("x.com"))
-                throw new Exception("Timer or usage changed the active lock.");
+                throw new Exception("Timer changed the active lock.");
             try { await client.Send(new(Op.Cancel,s.Id,Text:"CANCEL")); throw new Exception("Heavy cancellation accepted after a break."); }
             catch (InvalidOperationException) { }
             App.Theme(true,false); Navigate(0);
@@ -287,49 +292,9 @@ public partial class MainWindow
         await Until(()=>Value("AnalyticsRate")==expectedPeriod);
         await render("Analytics");
 
-        await activity.Read(db=>
-        {
-            var noon=new DateTimeOffset(now.Local.Date.AddHours(12),now.Local.Offset);
-            int i=0;
-            Moment Next()=>new(noon.AddSeconds(i),1000L*i++,now.Boot);
-            void Visit(string app,string? url,int seconds)
-            {
-                var target=new ForegroundTarget(app,url);
-                for(int s=0;s<seconds;s++) db.Observe(Next(),target);
-            }
-            Visit("codex.exe",null,3425);
-            Visit("antigravity.exe",null,1604);
-            Visit("msedge.exe","www.youtube.com",539);
-            Visit("firefox.exe","youtu.be",61);
-            Visit("firefox.exe","github.com",475);
-            Visit("chrome.exe","learn.microsoft.com",246);
-            db.Observe(Next(),null);
-            return true;
-        });
-        Navigate(UsagePage);
-        var usageView=(UsageView)Body.Content;
-        await Until(()=>usageView.Report is { Apps.Length:5,Sites.Length:3 });
-        if(usageView.Report!.Sites[0]!=new UsageRow(UsageKind.Website,"youtube.com",600000))
-            throw new Exception("Cross-browser time was not grouped.");
-        await render("Usage");
-        Click("Pause");
-        await Until(()=>!usageView.Report.Enabled);
-        Click("Resume");
-        await Until(()=>usageView.Report.Enabled);
-        var search=Children<TextBox>(Body).Single();
-        search.Text="YouTube";
-        UpdateLayout();
-        if(Children<TextBlock>(Body).Any(t=>t.Text=="Codex") || !Children<TextBlock>(Body).Any(t=>t.Text=="youtube.com"))
-            throw new Exception("Usage filter did not match the domain.");
-        search.Clear();
-        Children<ComboBox>(Body).Single().SelectedIndex=1;
-        await Until(()=>usageView.Report.Apps.Length==0);
         App.Theme(true,false);
         Width=MinWidth;
         Height=MinHeight;
-        Navigate(UsagePage);
-        await Until(()=>((UsageView)Body.Content).Report?.Apps.Length==5);
-        await render("Usage-compact");
         Navigate(TimerPage);
         var log=(TimerView)Body.Content;
         await Until(()=>log.Report is {Active:null,More:true});

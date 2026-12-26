@@ -25,10 +25,9 @@ public sealed class FocusReminderTests
     }
 
     [Fact]
-    public void OnlyContinuousFocusCountsEvenWhenUsageRecordingIsOff()
+    public void OnlyContinuousFocusCounts()
     {
         using var store=new ActivityStore(":memory:");
-        store.SetEnabled(false);
         var first=store.Switch(TimerAction.StartFocus,null,At(0));
         var rest=store.Switch(TimerAction.StopFocus,first.Active!.Id,At(29));
         Assert.Null(store.PollReminder(At(61)));
@@ -77,7 +76,6 @@ public sealed class FocusReminderTests
                 Assert.Null(reopened.PollReminder(At(52)));
                 Assert.Equal(68,reopened.PollReminder(At(68)));
                 reopened.SetReminder(new(17,false),At(69));
-                reopened.ClearUsage();
             }
             using var disabled=new ActivityStore(path);
             Assert.Equal(new FocusReminderSettings(17,false),disabled.Timers().Reminder);

@@ -59,6 +59,7 @@ public partial class App : Application
             };
             tray.DoubleClick += (_,_) => Show();
             if (!e.Args.Contains("--tray")) Show();
+            if (!local) main.Loaded += (_,_) => main.ShowWelcome();
         }
         catch (Exception ex)
         {

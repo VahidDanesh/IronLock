@@ -2,7 +2,7 @@ namespace IronLock.Shared.Tests;
 
 public class CoreTests
 {
-    private readonly State state = new();
+    private readonly State state = TestState.Create();
     private static readonly DateTime Now = new(2026,12,22,10,0,0);
     private long time;
     private LockSession Start(LockOptions? options = null)
@@ -137,7 +137,7 @@ public class CoreTests
     [Fact]
     public void EmergencyRequiresBothSteps()
     {
-        var s = Start(new(Emergency:true));
+        var s = Start(new(Emergency:true, Tier:Tier.Heavy));
         Send(new(Op.Challenge,s.Id));
         Assert.Equal(120,s.Challenge!.Length);
         Send(new(Op.Answer,s.Id,Text:s.Challenge));
@@ -162,9 +162,9 @@ public class CoreTests
         Assert.False(p.Blocks("youtube.com/watch?v=1"));
         Assert.True(p.Blocks("m.youtube.com/shorts/123"));
         Assert.False(p.Blocks("notyoutube.com/shorts"));
-        var study = EnforcementPlan.From([state.Profiles[2]]);
+        var study = EnforcementPlan.From([state.Profiles[3]]);
         Assert.Equal(["*"],study.Block);
-        Assert.Equal(state.Profiles[2].Exceptions,study.Allow);
+        Assert.Equal(state.Profiles[3].Exceptions,study.Allow);
     }
 
     [Fact]

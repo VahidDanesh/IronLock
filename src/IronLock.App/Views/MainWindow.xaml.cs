@@ -27,10 +27,10 @@ public partial class MainWindow : Window
     private readonly Dictionary<Guid,AllowanceHudWindow> huds = [];
     private BlockProfile? draft;
     private int section;
-    private const int TimerPage=4, UsagePage=5, SettingsPage=6;
-    private bool PersonalPage => page is TimerPage or UsagePage;
-    private readonly string[] titles = ["Dashboard","Profiles","Schedule","Analytics","Timer","Usage","Settings"];
-    private readonly string[] icons = ["\uE80F","\uE8B7","\uE787","\uE9D2","\uE916","\uE9F9","\uE713"];
+    private const int TimerPage=4, SettingsPage=5;
+    private bool PersonalPage => page is TimerPage;
+    private readonly string[] titles = ["Dashboard","Profiles","Schedule","Analytics","Timer","Settings"];
+    private readonly string[] icons = ["\uE80F","\uE8B7","\uE787","\uE9D2","\uE916","\uE713"];
     private BlockProfile Selected => state.Profiles.Find(x=>x.Id==current) ?? state.Profiles[0];
     private LockSession? Active => state.Sessions.Find(x=>x.Id==selectedSession && x.Profile.Id==Selected.Id)
         ?? state.Sessions.Find(x=>x.Profile.Id==Selected.Id);
@@ -187,7 +187,7 @@ public partial class MainWindow : Window
         Nav.Children.Clear();
         Nav.Children.Add(Text("WORKSPACE",11,"Muted",true).Space(12,b:13));
         Body.IsEnabled=HeaderAction.IsEnabled=online || PersonalPage;
-        foreach(int i in new[]{0,TimerPage,1,2,UsagePage,3,SettingsPage})
+        foreach(int i in new[]{0,TimerPage,1,2,3,SettingsPage})
         {
             int index=i;
             var b=Btn("",()=>Navigate(index)).Space(b:6);
@@ -205,10 +205,9 @@ public partial class MainWindow : Window
         {
             0=>DateTime.Now.ToString("dddd, MMMM d",System.Globalization.CultureInfo.InvariantCulture),
             1=>"Group desktop apps and websites for different kinds of work.",
-            2=>"Set recurring focus hours and daily usage limits.",
+            2=>"Set recurring focus hours and daily limits.",
             3=>"Your focus history, stored only on this computer.",
             TimerPage=>"Stop Focus to start a break. Start Focus again to end the break.",
-            UsagePage=>"Time spent in the foreground while the IronLock tray is running.",
             _=>"Personalize IronLock and review how protection works."
         };
         HeaderAction.Content=null;
@@ -216,10 +215,24 @@ public partial class MainWindow : Window
         {
             0=>Dashboard(),1=>Profiles(),2=>Schedule(),3=>Analytics(),
             TimerPage=>new TimerView(activity),
-            UsagePage=>new UsageView(activity,()=>Confirm("Clear usage history?",
-                "Delete all recorded app and website totals on this device? Timer logs, locks and daily limits will stay unchanged.","Clear history")),
             _=>Settings()
         };
+    }
+
+    internal void ShowWelcome()
+    {
+        var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IronLock","welcome.txt");
+        if (File.Exists(path)) return;
+        var start=Btn("Choose what to block",()=>Navigate(1),true);
+        var w=Dialog("Welcome to IronLock",Stack(
+            Text("IronLock stays on this computer. It does not create an account, send telemetry, or record the apps and websites you use.",14,"Dim").Space(b:12),
+            Text("A lock can close matching apps without saving. Website rules change this PC's hosts file and browser policies while a lock is active.",14,"Dim").Space(b:12),
+            Text("The Focus profile starts empty. Add the apps and sites you want to block, then start with a short Standard lock.",14,"Dim").Space(b:18),
+            start),520);
+        start.Click+=(_,_)=>w.Close();
+        w.ShowDialog();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path,"shown");
     }
 
     internal void StopTracking()
@@ -268,7 +281,10 @@ public partial class MainWindow : Window
                 options.Add(m*60,b);
             }
             left.Children.Add(Columns(7,options.Values.ToArray()).Space(b:12));
-            var engage=Btn("Engage lock",()=>StartDialog(p),true,"\uE72E");
+            var engage=Btn("Engage lock",()=>{
+                if (p.Empty) { Toast("Add at least one app or website in Profiles first."); Navigate(1); return; }
+                StartDialog(p);
+            },true,"\uE72E");
             duration.ValidateAndPreview(engage,hint,"Minutes or h:mm:ss",seconds=>
             {
                 durationText=duration.Text;

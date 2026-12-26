@@ -143,7 +143,24 @@ internal sealed class BrowserPolicyEnforcer(StateRepository repo)
         {
             backups.Remove(path);
             repo.Save("policies",backups);
+            DeleteEmptyParents(path);
         }
         return changed;
+    }
+
+    private static void DeleteEmptyParents(string path)
+    {
+        // WebsiteFilter and similar containers are created with the block list.
+        // Remove empty parents that IronLock created, without touching unrelated policy keys.
+        var current = path;
+        while (current.Contains('\\'))
+        {
+            current = current[..current.LastIndexOf('\\')];
+            if (current.Equals(Policies.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+                current.Equals(@"SOFTWARE\Policies", StringComparison.OrdinalIgnoreCase)) break;
+            using var key = Registry.LocalMachine.OpenSubKey(current);
+            if (key == null || key.ValueCount != 0 || key.SubKeyCount != 0) break;
+            Registry.LocalMachine.DeleteSubKey(current, false);
+        }
     }
 }

@@ -10,7 +10,7 @@ public sealed record BlockProfile
 {
     public const int MaxRules = 500;
     public Guid Id { get; init; } = Guid.NewGuid();
-    public string Name { get; init; } = "Deep Work Default";
+    public string Name { get; init; } = "Focus";
     public AppRule[] Apps { get; init; } = [];
     public string[] Sites { get; init; } = [];
     public string[] Exceptions { get; init; } = [];
@@ -84,9 +84,17 @@ public static class BuiltInPresets
             ["instagram.com", "www.instagram.com", "m.instagram.com", "i.instagram.com", "instagr.am"])
     ];
 
+    public static BlockProfile SocialDefault() => new()
+    {
+        Name = "Social apps",
+        Apps = All.SelectMany(x => x.Apps).ToArray(),
+        Sites = All.SelectMany(x => x.Sites).ToArray()
+    };
+
     public static List<BlockProfile> Seed() =>
     [
-        new() { Apps = All.SelectMany(x => x.Apps).ToArray(), Sites = All.SelectMany(x => x.Sites).ToArray() },
+        new() { Name = "Focus" },
+        SocialDefault(),
         new() { Name = "Gaming & Entertainment", Apps = [new("Steam.exe"), new("Discord.exe")],
             Sites = ["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"] },
         new() { Name = "Strict Study Allowlist", Study = true, Exceptions =

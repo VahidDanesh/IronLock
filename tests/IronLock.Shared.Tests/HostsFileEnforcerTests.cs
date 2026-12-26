@@ -10,8 +10,15 @@ public sealed class HostsFileEnforcerTests : IDisposable
     private string Hosts => Path.Combine(folder.FullName, "hosts");
     private static readonly byte[] Original = Encoding.UTF8.GetBytes("# local café\r\n127.0.0.1 localhost");
 
-    private string Permissions() => new FileInfo(Hosts).GetAccessControl()
-        .GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+    private string Permissions()
+    {
+        var rules = new FileInfo(Hosts).GetAccessControl()
+            .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Select(r => $"{r.IdentityReference}|{r.AccessControlType}|{r.FileSystemRights}|{r.IsInherited}")
+            .OrderBy(x => x, StringComparer.Ordinal);
+        return string.Join(";", rules);
+    }
 
     [Theory]
     [InlineData(true)]

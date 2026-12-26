@@ -43,7 +43,7 @@ public sealed class LockDurationTests
     [InlineData(Tier.Heavy)]
     public void LongCustomLockAndExtensionSurvivePersistence(Tier tier)
     {
-        State state=new();
+        State state=TestState.Create();
         var now=DateTime.Now;
         LockTimerStateMachine.Advance(state,100,"boot",now);
         LockTimerStateMachine.Apply(state,new(Op.Start,state.Profiles.First().Id,Options:new(11357,tier,Seconds:23)),now);
@@ -63,7 +63,7 @@ public sealed class LockDurationTests
     [Fact]
     public void OneSecondCountdownDoesNotInheritIdleTicks()
     {
-        State state=new();
+        State state=TestState.Create();
         var now=DateTime.Now;
         LockTimerStateMachine.Advance(state,0,"boot",now);
         LockTimerStateMachine.Advance(state,990,"boot",now);
@@ -77,7 +77,7 @@ public sealed class LockDurationTests
     [Fact]
     public void FrozenLimitIncludesSeconds()
     {
-        State state=new();
+        State state=TestState.Create();
         var now=DateTime.Now;
         var opts=new LockOptions(1440,Tier.Frozen,Confirmation:"LOCK",Seconds:1);
         Assert.Throws<InvalidOperationException>(()=>LockTimerStateMachine.Apply(state,

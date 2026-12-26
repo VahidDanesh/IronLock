@@ -157,9 +157,11 @@ public partial class MainWindow
             Surface(Stack(H("Protection").Space(b:13),Text(client.Local?
             "Simulation runs in memory. Closing the tray clears it. Apps, tabs, policies and hosts stay untouched.":
             "The Windows service manages timers, browser policies, hosts entries and matching apps. Website changes can affect every user on this PC.",
-            14,"Dim"),Text("Keep the tray running for tab checks and daily usage tracking. Browser support and policy refresh times vary. Save work before starting a lock.",14,"Dim").Space(t:12),
+            14,"Dim"),Text("Keep the tray running for tab checks and daily limits. Browser support and policy refresh times vary. Save work before starting a lock.",14,"Dim").Space(t:12),
             Text("Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.",14,"Dim").Space(t:12))).Space(t:17),
-            Surface(Stack(H("Local data").Space(b:10),Text("Timer logs and daily totals by application and website stay in your Windows account. Usage stores domains only. You can pause recording or clear totals from Usage. The lock service receives only matching profile IDs for daily limits.",14,"Dim"),
+            Surface(Stack(H("Privacy").Space(b:10),
+                Text("IronLock does not collect, upload or sell information from this computer. It has no account, telemetry or network service.",14,"Dim"),
+                Text("The timer stores only the Focus and Break sessions you start. Daily limits look at the current foreground window while a limit is active and do not keep an app or website history. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),
                 Text($"IronLock   ·   Windows x64   ·   {typeof(App).Assembly.GetName().Version?.ToString(3)}",13,"Accent",true).Space(t:18))).Space(t:17));
     }
 }

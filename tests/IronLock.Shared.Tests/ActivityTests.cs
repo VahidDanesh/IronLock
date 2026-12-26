@@ -5,22 +5,7 @@ namespace IronLock.Shared.Tests;
 public sealed class ActivityTests
 {
     private static readonly DateTimeOffset Origin=new(2026,12,23,10,0,0,TimeSpan.FromHours(3.5));
-    private static readonly DateOnly Day=DateOnly.FromDateTime(Origin.Date);
     private static Moment At(long ms)=>new(Origin.AddMilliseconds(ms),5000+ms,"boot-1");
-
-    [Fact]
-    public void ClearingIgnoresAnInFlightSampleFromBeforeTheClear()
-    {
-        using var db=new ActivityStore(":memory:");
-        int generation=db.Generation;
-        db.ClearUsage();
-        db.Observe(At(0),new("chrome.exe","example.com"),generation);
-        db.Observe(At(1000),new("Codex.exe",null),db.Generation);
-        db.Observe(At(2000),null,db.Generation);
-        var result=db.Usage(Day,Day);
-        Assert.Empty(result.Sites);
-        Assert.Equal("codex.exe",Assert.Single(result.Apps).Name);
-    }
 
     [Fact]
     public void FocusAndBreakSwitchAtOneInstant()
@@ -79,102 +64,48 @@ public sealed class ActivityTests
     }
 
     [Fact]
-    public void RestartPreservesRunningTimeUsageAndPause()
+    public void RestartPreservesRunningTimer()
     {
         string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".db");
         try
         {
             using(var store=new ActivityStore(path))
-            {
                 store.Switch(TimerAction.StartFocus,null,At(0));
-                store.Observe(At(1000),new("codex.exe",null));
-                store.Observe(At(2000),null);
-                store.SetEnabled(false);
-            }
             using var next=new ActivityStore(path);
-            Assert.False(next.Enabled);
-            Assert.Equal(1000,Assert.Single(next.Usage(Day,Day).Apps).Milliseconds);
             Assert.Equal(61000,next.Timers().Active!.Elapsed(At(61000)));
         }
         finally { File.Delete(path); }
     }
 
     [Fact]
-    public void DomainsCombineAcrossBrowsersAndRemainSeparateFromAppTime()
+    public void OpeningAnOlderDatabaseRemovesUsageHistory()
     {
-        using var db=new ActivityStore(":memory:");
-        db.Observe(At(0),new(@"C:\example\Chrome.exe","https://www.youtube.com/watch?v=private"));
-        db.Observe(At(1000),new("msedge.exe","youtu.be/test"));
-        db.Observe(At(2300),new("firefox.exe","m.youtube.com"));
-        db.Observe(At(3500),new("Codex.exe",null));
-        db.Observe(At(5000),new("antigravity.exe",null));
-        db.Observe(At(7000),new("codex.exe",null));
-        db.Observe(At(8000),null);
-        var report=db.Usage(Day,Day);
-        Assert.Equal(5,report.Apps.Length);
-        Assert.Equal(8000,report.Apps.Sum(a=>a.Milliseconds));
-        Assert.Equal(new UsageRow(UsageKind.Application,"codex.exe",2500),report.Apps[0]);
-        Assert.Equal(new UsageRow(UsageKind.Website,"youtube.com",3500),Assert.Single(report.Sites));
-        Assert.Empty(db.Usage(Day.AddDays(-1),Day.AddDays(-1)).Apps);
-    }
-
-    [Fact]
-    public void LongGapsLockScreensAndPausesDoNotAccumulateTime()
-    {
-        using var db=new ActivityStore(":memory:");
-        var session=db.Switch(TimerAction.StartBreak,null,At(0)).Active;
-        var app=new ForegroundTarget("chrome.exe","example.com");
-        db.Observe(At(0),app);
-        db.Observe(At(600000),app);
-        db.Observe(At(601000),null);
-        db.Observe(At(602000),app);
-        db.SetEnabled(false);
-        db.Observe(At(603000),app);
-        db.SetEnabled(true);
-        db.Observe(At(604000),app);
-        db.Observe(At(605000),app);
-        Assert.Equal(2000,Assert.Single(db.Usage(Day,Day).Sites).Milliseconds);
-        db.ClearUsage();
-        db.Observe(At(606000),app);
-        Assert.Empty(db.Usage(Day,Day).Apps);
-        Assert.Empty(db.Usage(Day,Day).Sites);
-        Assert.Equal(session,db.Timers().Active);
-    }
-
-    [Fact]
-    public void CreditsTheCorrectLocalDateOnBothSidesOfMidnight()
-    {
-        using var db=new ActivityStore(":memory:");
-        long midnight=14*3600000;
-        db.Observe(At(midnight-350),new("firefox.exe","example.com"));
-        db.Observe(At(midnight+650),null);
-        Assert.Equal(350,Assert.Single(db.Usage(Day,Day).Apps).Milliseconds);
-        Assert.Equal(650,Assert.Single(db.Usage(Day.AddDays(1),Day.AddDays(1)).Sites).Milliseconds);
-        Assert.Equal(1000,Assert.Single(db.Usage(Day,Day.AddDays(1)).Apps).Milliseconds);
-    }
-
-    [Theory]
-    [InlineData("https://www.EXAMPLE.com:8443/path?q=secret#fragment","example.com")]
-    [InlineData("music.youtube.com/watch","youtube.com")]
-    [InlineData("https://youtube.com.example.org","youtube.com.example.org")]
-    [InlineData("chrome://newtab",null)]
-    [InlineData("https://secret:private@example.com",null)]
-    [InlineData("search words",null)]
-    [InlineData("file:///C:/Users/document.txt",null)]
-    [InlineData("about:blank",null)]
-    [InlineData("http://127.0.0.1:1234/",null)]
-    public void OnlyDomainsReachStorage(string address,string? expected)
-        => Assert.Equal(expected,ForegroundTarget.Site(address));
-
-    [Fact]
-    public void IdentifiesBrowserControlsWithoutTreatingElectronAppsAsBrowsers()
-    {
-        foreach(string name in new[]{"Chrome","MSEdge","brave","firefox","opera","vivaldi","librewolf"})
-            Assert.True(BrowserSupport.IsBrowser(name+".exe"));
-        Assert.False(BrowserSupport.IsBrowser("Codex.exe"));
-        Assert.False(BrowserSupport.IsBrowser("Antigravity.exe"));
-        Assert.True(BrowserSupport.AddressBar("urlbar-input","","",""));
-        Assert.True(BrowserSupport.AddressBar("","OmniboxViewViews","",""));
-        Assert.False(BrowserSupport.AddressBar("","","Search",""));
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".db");
+        try
+        {
+            using(var setup=new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+            {
+                setup.Open();
+                using var cmd=setup.CreateCommand();
+                cmd.CommandText="""
+                    CREATE TABLE daily_usage (day INTEGER NOT NULL, kind INTEGER NOT NULL, name TEXT NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY(day,kind,name));
+                    INSERT INTO daily_usage VALUES(1,0,'chrome.exe',1000);
+                    CREATE TABLE preferences (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+                    INSERT INTO preferences VALUES('track_usage',1);
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            using (var store=new ActivityStore(path))
+            {
+                store.Switch(TimerAction.StartFocus,null,At(0));
+                Assert.NotNull(store.Timers().Active);
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path); File.Delete(path+"-wal"); File.Delete(path+"-shm");
+        }
     }
 }

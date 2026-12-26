@@ -2,7 +2,7 @@ namespace IronLock.Shared.Tests;
 
 public sealed class IntegrationTests
 {
-    private readonly State state = new();
+    private readonly State state = TestState.Create();
     private static readonly DateTime At = new(2026, 1, 10, 8, 58, 0);
     private void Send(Request r) => LockTimerStateMachine.Apply(state,r,At);
     private void Advance(long ms) => LockTimerStateMachine.Advance(state,ms,"boot",At);

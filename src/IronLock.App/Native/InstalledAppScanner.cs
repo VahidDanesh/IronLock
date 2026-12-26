@@ -83,9 +83,11 @@ internal static class InstalledAppScanner
         var path=running.FirstOrDefault(x=>Path.GetFileName(x).Equals(rule.Name,StringComparison.OrdinalIgnoreCase));
         if (path==null)
         {
+            path=Installed().FirstOrDefault(x=>Path.GetFileName(x).Equals(rule.Name,StringComparison.OrdinalIgnoreCase));
             foreach(var folder in new[] { Environment.SpecialFolder.ApplicationData,Environment.SpecialFolder.LocalApplicationData,
                 Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86 })
             {
+                if (path!=null) break;
                 var candidate=Path.Combine(Environment.GetFolderPath(folder),
                     rule.Name=="Telegram.exe"?"Telegram Desktop":Path.GetFileNameWithoutExtension(rule.Name),rule.Name);
                 if (File.Exists(candidate)) { path=candidate; break; }

@@ -146,11 +146,9 @@ public sealed class ProductivityRateTests
         {
             using(var store=new ActivityStore(path))
             {
-                store.SetEnabled(false);
                 store.Switch(TimerAction.StartFocus,null,At(-6));
                 var windows=LockWindow.Reconstruct(Time(5),1,[(Time(-10),true)]);
                 Assert.Equal(2,store.OverlapDays(Time(5),true,times,windows).Count);
-                store.ClearUsage();
             }
             using var next=new ActivityStore(path);
             var matches=next.OverlapDays(Time(10),false,times);
@@ -166,7 +164,7 @@ public sealed class ProductivityRateTests
     [Fact]
     public void ServiceCounterCountsConcurrentLocksOnceAndSkipsPassOnlyTime()
     {
-        var state=new State();
+        var state=TestState.Create();
         var now=Day.ToDateTime(TimeOnly.MinValue);
         LockTimerStateMachine.Advance(state,0,"boot",now);
         LockTimerStateMachine.Apply(state,new(Op.Start,state.Profiles[0].Id,

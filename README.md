@@ -8,6 +8,8 @@ A Windows 10/11 x64 focus timer with a WPF desktop client and a local Windows se
 
 The installer includes the .NET runtime. It is unsigned and needs administrator approval to install the local service. Windows may show a warning.
 
+IronLock does not collect, upload or sell information from this computer. It has no account and no telemetry. The Focus profile starts empty so you choose what to block.
+
 ![IronLock dashboard in simulation](docs/images/dashboard.png)
 
 ## Try it safely
@@ -25,16 +27,16 @@ Keep both executables in the same folder. **Simulation** appears in the sidebar.
 
 1. [Download the Windows installer](https://github.com/po-azarakhsh/IronLocker/releases/latest/download/IronLock-Setup-x64.exe) or [build it from source](#build-and-verify). Run `IronLock-Setup-x64.exe` from your signed-in Windows desktop on a personal computer and approve the administrator prompt. Normal use runs under the desktop account.
 2. Open **IronLock** from the Start menu. Check for **Service active**. For an initial trial, use a short Standard lock with a disposable test app and a domain such as `example.org`.
-3. Review **Profiles** before starting. Deep Work Default starts with five presets enabled. Dashboard switches save immediately. In the profile editor use **Save profile**. Enter domains or path prefixes without queries or fragments. Select **Exceptions** for allowed paths or strict study mode.
+3. Review **Profiles** before starting. The **Focus** profile starts empty. Add apps and websites, or turn on a preset such as Telegram. Dashboard switches save immediately. In the profile editor use **Save profile**. Enter domains or path prefixes without queries or fragments. Select **Exceptions** for allowed paths or strict study mode.
 4. **Save your work.** A live lock can terminate matching apps without prompting. Website rules use machine-wide settings that can affect other accounts. IronLock is intended for one desktop user per computer.
-5. Set **Custom duration** on the dashboard and click **Engage lock**. Select Standard, Heavy or Frozen in the dialog. Standard offers confirmation before ending early. Heavy accepts additions and extensions. Its optional emergency challenge must be chosen in advance. Frozen requires typing `LOCK`, allows no pass, and is limited to 24 hours including extensions.
+5. Set **Custom duration** on the dashboard and click **Engage lock**. The dialog starts on Standard, which can be ended after a confirmation. Heavy accepts additions and extensions. Its optional emergency challenge must be chosen in advance. Frozen requires typing `LOCK`, allows no pass, and is limited to 24 hours including extensions.
 6. To reserve urgent access, enable **Usage allowance** before starting a Standard or Heavy lock. Choose 5–120 minutes and up to three uses. The default is a continuous single pass. A split bank preserves unused time on early re-lock if another use remains. **Extend lock by time used** preserves the remaining focus time during a pass.
 7. During a lock, use **Use pass** and select the apps or sites you need. Group buttons such as **Select Telegram** add matching apps and domains to your current selection. Review the selected items and any warnings before activating. Overlapping locks remain independent. Hover over the floating countdown for the released items or use **Re-lock now** to end the pass early.
 8. Use **Schedule** for weekly windows or daily foreground caps. Leave the tray running for active-tab checks, usage tracking, notifications and the floating countdown. Closing the main window hides it. Exiting the tray leaves service-managed locks in force.
 
 If a page stays blocked after a pass, check that the address in the browser matches the one you selected. IronLock checks the local hosts file and browser policy lists for the selected addresses for up to four seconds. This check stays on the computer and makes no requests to the sites. Reload the page once the pass is active. Browsers can keep a cached policy until you restart them.
 
-## Timer and Usage
+## Timer
 
 **Timer** has two count-up clocks. **Start focus** starts a fresh session and ends any running break. **Stop focus** saves that session and immediately starts a break. **Start break** also switches directly from work to a break. **Stop break** leaves both clocks stopped. Each clock returns to `00:00:00` as soon as its session ends. The session log and cumulative totals retain the full duration. The log shows local start and stop times, dates and elapsed time. A running timer continues through closing the app, sleep and restarts. On the same boot the timer uses uptime when available. After a reboot it measures from the saved timestamp, including the time powered off.
 
@@ -66,17 +68,9 @@ Lock time comes from the service. Overlapping locks count once, and time when al
 
 ![Weekly productivity rate in Analytics in simulation](docs/images/Analytics.png)
 
-**Usage** records the foreground window about once a second while the tray is running. Recording is on by default and starts with this version. No browser history is imported. You can search by app or domain and view today, yesterday, the last seven or thirty days, or all recorded time. The sample reports below use simulated data.
+IronLock does not keep a history of the apps or websites you open. Daily limits look at the current foreground window only while a limit is active, and they store the minutes used for that limit.
 
-![Usage in simulation](docs/images/Usage.png)
-
-- App totals group by executable. A standalone Codex window and Antigravity have separate totals. An extension or command running inside another editor or terminal counts towards its host.
-- Website totals group by domain across supported browsers. YouTube subdomains and `youtu.be` count towards `youtube.com`. This time is included in browser time in **Apps**. Avoid adding the two columns together.
-- The tray uses Windows UI Automation for the visible address bar or an accessible document URL in browsers including Chrome, Edge, Firefox, Brave, Opera and Vivaldi. A browser can still accrue app time when a site cannot be identified. Accessible private windows can count. A background tab, including background audio, does not accrue time.
-- Time in a foreground window includes reading, watching video and inactivity until the window changes or Windows locks. Long sampling gaps such as sleep are discarded. Very short visits may be missed. The last few seconds of app and site time can be lost on abrupt termination.
-- **Pause** and **Resume** control Usage recording. **Clear usage** removes all recorded app and site totals. These actions leave the timer log, locks and daily limits intact.
-
-Timer records, category names, daily totals and the recording preference are stored in `%LocalAppData%\IronLock\activity.db` under the desktop account and survive reinstalling. The database holds executable names and domains without full paths, page titles, URL paths or queries. To remove the entire personal log, exit the tray and remove only `activity.db` and any accompanying `activity.db-wal` and `activity.db-shm` files in this folder. The service uses its own database under ProgramData.
+Timer records, category names and daily totals are stored in `%LocalAppData%\IronLock\activity.db` under the desktop account and survive reinstalling. To remove the personal timer log, exit the tray and remove only `activity.db` and any accompanying `activity.db-wal` and `activity.db-shm` files in this folder. The service uses its own database under ProgramData.
 
 ## Choosing a lock duration
 
@@ -147,7 +141,7 @@ Version 1.1.1 adds `WhatsApp.Root.exe` to the WhatsApp preset alongside `WhatsAp
 | `artifacts\publish\` | IronLock.App.exe and IronLock.Service.exe |
 | `artifacts\preview\` | WPF renderings from the self-test |
 | `src\IronLock.Shared` | Contracts, time engine, domain filters and process rules |
-| `src\IronLock.Tracking` | Timer transitions, usage aggregation and per-user SQLite storage |
+| `src\IronLock.Tracking` | Timer transitions and per-user SQLite storage |
 | `src\IronLock.Service` | LocalSystem host, pipe ACLs, SQLite state and Windows adapters |
 | `src\IronLock.App` | WPF views, theme resources, tray and native desktop helpers |
 | `tests\IronLock.Shared.Tests` | xUnit coverage for state transitions and pure logic |
@@ -159,5 +153,5 @@ Service 1.0.1 was tested with an existing Standard WhatsApp lock on Windows. The
 - Verify crash recovery and denial of pipe access from another Windows account.
 - Capture original browser lists and hosts bytes. Test a ten-minute Heavy lock with a five-minute targeted pass, including a renamed test executable. Check that unrelated apps, YouTube lectures and other tabs remain available.
 - Check browser policy pages, normal and private windows, VPN, DoH, path-only rules, strict study mode, conflicting enterprise rules and already-open tabs on each supported browser.
-- Verify daily usage with real foreground windows, tray exit, sleep, reboot, policy refresh latency and automatic re-lock after pass expiry.
+- Verify daily limits with real foreground windows, tray exit, sleep, reboot, policy refresh latency and automatic re-lock after pass expiry.
 - Confirm restoration at natural expiry and uninstall, including cases with existing policy entries, an edited hosts file and an active Frozen lock.

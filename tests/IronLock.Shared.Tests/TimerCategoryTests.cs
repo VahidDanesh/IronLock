@@ -55,7 +55,7 @@ public sealed class TimerCategoryTests
     }
 
     [Fact]
-    public void TotalsSurviveMidnightPagingRenameAndUsageClearing()
+    public void TotalsSurviveMidnightPagingAndRename()
     {
         using var store=new ActivityStore(":memory:");
         var id=store.CreateCategory("Study",null,At(-25)).SelectedCategoryId;
@@ -63,7 +63,6 @@ public sealed class TimerCategoryTests
         for(int i=1;i<=21;i++)
             report=store.SelectCategory(i%2==1?0:id,report.Active!.Id,At(i*5));
         store.RenameCategory(id,"دینامیک غیرخطی");
-        store.ClearUsage();
         report=store.Timers(1);
         Assert.True(report.Rows.Length>0);
         Assert.Equal("دینامیک غیرخطی",report.Categories.Single(c=>c.Id==id).Name);
