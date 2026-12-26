@@ -1,7 +1,7 @@
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.6.0
+AppVersion=1.7.0
 AppPublisher=IronLock
 DefaultDirName={autopf}\IronLock
 DisableDirPage=yes
@@ -39,7 +39,7 @@ Name: "{autodesktop}\IronLock"; Filename: "{app}\IronLock.App.exe"; Tasks: deskt
 Name: "{userstartup}\IronLock"; Filename: "{app}\IronLock.App.exe"; Parameters: "--tray"; Tasks: tray
 
 [Run]
-Filename: "{app}\IronLock.App.exe"; Description: "Open IronLock"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\IronLock.App.exe"; Description: "Open IronLock"; Flags: postinstall nowait runasoriginaluser
 
 [Code]
 const

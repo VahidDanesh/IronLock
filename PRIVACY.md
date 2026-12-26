@@ -2,6 +2,10 @@
 
 IronLock is a local focus locker based on [po-azarakhsh/IronLocker](https://github.com/po-azarakhsh/IronLocker). It does not create an account, send telemetry, or upload information from this computer.
 
+## Updates
+
+IronLock contacts GitHub only when you click **Check for updates** or **Update IronLock** in Settings. That check reads the latest release version and, if you install, downloads the installer and its hash file. No profile, usage, or lock data is sent.
+
 ## What stays on the computer
 
 - Lock profiles, schedules, daily limits and lock history in `%ProgramData%\IronLock`

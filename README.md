@@ -22,8 +22,8 @@ You can also run `.\scripts\Install-IronLock.ps1`. It downloads the latest insta
 
 ## First lock
 
-1. Open **Profiles**. **Focus**, **Gaming & Entertainment**, and **Strict Study Allowlist** start with the social media presets on.
-2. Turn a preset off, or add more apps and websites, if you want a different set.
+1. Open **Profiles**. **Focus**, **Gaming & Entertainment**, and **Strict Study Allowlist** start with the social media presets on. **Shopping** is available and starts off.
+2. Turn a preset off, or add more apps and websites, if you want a different set. Turn **Shopping** on to block main shopping sites and apps.
 3. Save your work. A lock can close matching apps without asking.
 4. On the dashboard, choose a short time, click **Start lock**, and keep **Standard** selected.
 5. Standard locks can be ended after a confirmation. Heavy and Frozen are stricter.
@@ -32,10 +32,11 @@ Website blocking changes this PC’s hosts file and browser policies while a loc
 
 ## Everyday use
 
-- **Profiles** holds the apps and websites a lock should block. The first five social presets stay visible. Drag a preset to reorder it. The rest are under **More presets**.
+- **Profiles** holds the apps and websites a lock should block. The first five social presets stay visible. Drag a preset to reorder it. The rest, including **Shopping**, are under **More presets**.
 - **Timer** tracks Focus and Break sessions that you start.
 - **Schedule** can lock a profile on a weekly timetable. A daily cap counts time while that profile’s apps or websites are in front. The remaining-time bar shows how much of that cap is left. Social apps that are on in the profile count toward the cap. At the limit, the profile locks until midnight.
 - **Usage** is optional and off by default. If you turn it on, IronLock stores only app names and website domains on this computer.
+- **Settings** can check GitHub for a newer IronLock release when you click **Check for updates**. The installer hash is verified before Setup starts. Windows still asks for administrator approval.
 - Leave the tray running for tab checks, reminders, daily caps, and the countdown.
 
 ![IronLock timer](docs/images/Timer.png)
@@ -44,7 +45,7 @@ Website blocking changes this PC’s hosts file and browser policies while a loc
 
 ![IronLock usage](docs/images/Usage.png)
 
-Nothing is uploaded. Details are in [PRIVACY.md](PRIVACY.md).
+Nothing is uploaded. The only network use is an update check you start in Settings. Details are in [PRIVACY.md](PRIVACY.md).
 
 ## Uninstall
 

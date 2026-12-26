@@ -87,7 +87,7 @@ public partial class MainWindow
     private FrameworkElement Schedule()
     {
         HeaderAction.Content=ProfilePicker();
-        bool socialOn=BuiltInPresets.All.Any(x=>x.Selected(Selected));
+        bool socialOn=BuiltInPresets.Social.Any(x=>x.Selected(Selected));
         var social=state.Profiles.Find(p=>p.Name=="Social apps");
         var heading=Pair(H("Weekly focus hours"),Btn("+ Add schedule",()=>AddSchedule(),true));
         var week=Stack(heading.Space(b:8),
@@ -291,17 +291,28 @@ public partial class MainWindow
             try { await activity.Read(db=>{ db.SetEnabled(on); return true; }); Toast(on?"Usage recording is on. Totals stay on this computer.":"Usage recording is off."); }
             catch(Exception) { Toast("Could not update usage recording."); ShowUsage(!on); }
         };
+        var updateText=Text(string.IsNullOrEmpty(updateStatus)
+            ?"IronLock "+AppUpdate.Current+" is installed. Check GitHub only when you ask."
+            :updateStatus,13,"Dim");
+        var update=Btn(pendingUpdate?.Newer==true?"Update IronLock":"Check for updates",null,true);
+        update.Click+=async (_,_)=>{
+            if (pendingUpdate?.Newer==true) await InstallUpdate(updateText,update);
+            else await CheckForUpdates(updateText,update);
+        };
         return Stack(Surface(Stack(H("Appearance").Space(b:15),theme)),
             Surface(Stack(H("Usage").Space(b:10),
                 Text("Optional. When on, IronLock stores only app names and website domains on this computer so you can see where time went. Nothing is uploaded.",14,"Dim").Space(b:12),
                 usage)).Space(t:17),
+            Surface(Stack(H("Updates").Space(b:10),
+                Text("Updates download from the IronLock GitHub release only after you click. The installer hash is checked before Setup starts. Windows still asks for administrator approval.",14,"Dim").Space(b:12),
+                updateText.Space(b:12),update)).Space(t:17),
             Surface(Stack(H("Protection").Space(b:13),Text(client.Local?
             "Simulation runs in memory. Closing the tray clears it. Apps, tabs, policies and hosts stay untouched.":
             "The Windows service manages timers, browser policies, hosts entries and matching apps. Website changes can affect every user on this PC.",
             14,"Dim"),Text("Keep the tray running for tab checks and daily limits. Browser support and policy refresh times vary. Save work before starting a lock.",14,"Dim").Space(t:12),
             Text("Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.",14,"Dim").Space(t:12))).Space(t:17),
             Surface(Stack(H("Privacy").Space(b:10),
-                Text("IronLock does not collect, upload or sell information from this computer. It has no account, telemetry or network service.",14,"Dim"),
+                Text("IronLock does not collect, upload or sell information from this computer. It has no account or telemetry. The only network use is an update check you start in Settings.",14,"Dim"),
                 Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),
                 Text($"IronLock for Windows, version {typeof(App).Assembly.GetName().Version?.ToString(3)}",13,"Accent",true).Space(t:18))).Space(t:17));
     }

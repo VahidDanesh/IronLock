@@ -151,12 +151,20 @@ public class CoreTests
     [Fact]
     public void PresetsAndPolicy()
     {
-        Assert.Equal(10,BuiltInPresets.All.Length);
+        Assert.Equal(10,BuiltInPresets.Social.Length);
+        Assert.Equal(11,BuiltInPresets.All.Length);
         Assert.Contains(BuiltInPresets.All, p => p.Name=="Facebook");
         Assert.Contains(BuiltInPresets.All, p => p.Name=="TikTok");
         Assert.Contains(BuiltInPresets.All, p => p.Name=="Reddit");
         Assert.Contains(BuiltInPresets.All, p => p.Name=="Snapchat");
         Assert.Contains(BuiltInPresets.All, p => p.Name=="LinkedIn");
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="Shopping");
+        Assert.Contains("amazon.com", BuiltInPresets.Shopping.Sites);
+        Assert.Contains(BuiltInPresets.Shopping.Apps, a => a.Name=="WindowsShoppingApp.exe");
+        var shop = new BlockProfile { Sites=BuiltInPresets.Shopping.Sites }.Normalize();
+        Assert.True(shop.Blocks("www.amazon.com/gp/cart"));
+        Assert.True(shop.Blocks("www.temu.com"));
+        Assert.False(shop.Blocks("github.com"));
         var shorts = BuiltInPresets.All[2];
         Assert.Empty(shorts.Apps);
         var p = new BlockProfile { Sites=shorts.Sites }.Normalize();
@@ -172,7 +180,8 @@ public class CoreTests
         Assert.Equal(state.Profiles[3].Exceptions,study.Allow);
         foreach (var profile in BuiltInPresets.Seed())
         {
-            Assert.All(BuiltInPresets.All, preset => Assert.True(preset.Selected(profile), profile.Name+" "+preset.Name));
+            Assert.All(BuiltInPresets.Social, preset => Assert.True(preset.Selected(profile), profile.Name+" "+preset.Name));
+            Assert.False(BuiltInPresets.Shopping.Selected(profile));
             Assert.False(profile.Empty);
         }
         var gaming = BuiltInPresets.Seed()[2];
@@ -182,7 +191,8 @@ public class CoreTests
         var legacyGaming = new BlockProfile { Name="Gaming & Entertainment",
             Apps=[new("Steam.exe"), new("Discord.exe")],
             Sites=["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"] };
-        Assert.True(BuiltInPresets.All.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming))));
+        Assert.True(BuiltInPresets.Social.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming))));
+        Assert.False(BuiltInPresets.Shopping.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming)));
         var customGaming = legacyGaming.Add([new("CustomGame.exe")], []);
         Assert.Same(customGaming, BuiltInPresets.UpgradeDefaultPresets(customGaming));
         var previousSocial = BuiltInPresets.WithSocial(new() { Name="Deep Work Default" });
@@ -190,7 +200,8 @@ public class CoreTests
             Apps=previousSocial.Apps.Where(a => BuiltInPresets.LegacySocial.Any(p => p.Apps.Any(b => b.Key==a.Key))).ToArray(),
             Sites=previousSocial.Sites.Where(s => BuiltInPresets.LegacySocial.Any(p => p.Sites.Contains(s))).ToArray()
         };
-        Assert.True(BuiltInPresets.All.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial))));
+        Assert.True(BuiltInPresets.Social.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial))));
+        Assert.False(BuiltInPresets.Shopping.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial)));
     }
 
     [Fact]

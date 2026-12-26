@@ -84,7 +84,7 @@ public static class BuiltInPresets
             ["instagram.com", "www.instagram.com", "m.instagram.com", "i.instagram.com", "instagr.am"])
     ];
 
-    public static readonly Preset[] All =
+    public static readonly Preset[] Social =
     [
         ..LegacySocial,
         new("Facebook", [new("Facebook.exe")],
@@ -99,10 +99,19 @@ public static class BuiltInPresets
             ["linkedin.com", "www.linkedin.com", "lnkd.in"])
     ];
 
+    public static readonly Preset Shopping = new("Shopping",
+        [new("WindowsShoppingApp.exe"), new("Amazon.exe"), new("Amazon Shopping.exe"),
+            new("eBay.exe"), new("Walmart.exe"), new("Target.exe"), new("BestBuy.exe"), new("Etsy.exe")],
+        ["amazon.com", "ebay.com", "walmart.com", "target.com", "etsy.com", "aliexpress.com",
+            "temu.com", "shein.com", "bestbuy.com", "costco.com", "wayfair.com", "newegg.com",
+            "alibaba.com", "homedepot.com", "ikea.com", "macys.com"]);
+
+    public static readonly Preset[] All = [..Social, Shopping];
+
     public static BlockProfile SocialDefault() => WithSocial(new() { Name = "Social apps" });
 
     public static BlockProfile WithSocial(BlockProfile profile) => profile.Add(
-        All.SelectMany(x => x.Apps), All.SelectMany(x => x.Sites));
+        Social.SelectMany(x => x.Apps), Social.SelectMany(x => x.Sites));
 
     private static readonly AppRule[] LegacyGamingApps = [new("Steam.exe"), new("Discord.exe")];
     private static readonly string[] LegacyGamingSites =
@@ -149,9 +158,9 @@ public static class BuiltInPresets
             return GamingDefault() with { Id = profile.Id };
         if (profile.Name == "Strict Study Allowlist" && IsLegacyStudy(profile))
             return StudyDefault() with { Id = profile.Id };
-        if (profile.Name == "Social apps" && !All.All(p => p.Selected(profile)))
+        if (profile.Name == "Social apps" && !Social.All(p => p.Selected(profile)))
             return WithSocial(profile);
-        if (LegacySocial.All(p => p.Selected(profile)) && All.Any(p => !p.Selected(profile)))
+        if (LegacySocial.All(p => p.Selected(profile)) && Social.Any(p => !p.Selected(profile)))
             return WithSocial(profile);
         return profile;
     }

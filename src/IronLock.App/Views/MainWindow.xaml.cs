@@ -238,7 +238,7 @@ public partial class MainWindow : Window
         var start=Btn("Choose what to block",()=>Navigate(1),true);
         var w=Dialog("Welcome to IronLock",Stack(
             Text("IronLock stays on this computer. No account. Nothing is uploaded.",14,"Dim").Space(b:12),
-            Text("Focus, Gaming, and Strict Study start with the social media presets on. You can turn any of them off.",14,"Dim").Space(b:12),
+            Text("Focus, Gaming, and Strict Study start with the social media presets on. Shopping starts off. You can turn any of them on or off.",14,"Dim").Space(b:12),
             Text("Save your work first. A lock can close matching apps.",14,"Dim").Space(b:18),
             start),520);
         start.Click+=(_,_)=>w.Close();
@@ -376,7 +376,8 @@ public partial class MainWindow : Window
                 Child=Glyph("\uE784",16,"Dim")
             };
             var caption=preset.Name=="YouTube Shorts"?"Shorts path only, videos stay open":
-                preset.Name=="X / Twitter"?"App, site, and short links":"App and website";
+                preset.Name=="X / Twitter"?"App, site, and short links":
+                preset.Name=="Shopping"?"Main stores, sites and apps":"App and website";
             var item=Row(grip.Space(r:8),Logo(PresetOrder.LogoIndex(preset)).Space(r:12),
                 Stack(Text(preset.Name+(preset.Name=="YouTube Shorts"?" only":""),15,"Ink",true),Text(caption,13,"Dim").Space(t:3)));
             var row=new Border {
