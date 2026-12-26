@@ -8,7 +8,7 @@ A Windows 10/11 x64 focus timer with a WPF desktop client and a local Windows se
 
 The installer includes the .NET runtime. It is unsigned and needs administrator approval to install the local service. Windows may show a warning.
 
-IronLock does not collect, upload or sell information from this computer. It has no account and no telemetry. The Focus profile starts empty so you choose what to block.
+IronLock does not collect, upload or sell information from this computer. It has no account and no telemetry. The Focus profile starts empty so you choose what to block. Optional usage totals stay off until you turn them on.
 
 ![IronLock dashboard in simulation](docs/images/dashboard.png)
 
@@ -25,14 +25,21 @@ Keep both executables in the same folder. **Simulation** appears in the sidebar.
 
 ## Install and use
 
-1. [Download the Windows installer](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) or [build it from source](#build-and-verify). Run `IronLock-Setup-x64.exe` from your signed-in Windows desktop on a personal computer and approve the administrator prompt. Normal use runs under the desktop account. Compare the file hash with the release `SHA256SUMS.txt` before installing.
+1. From this repository, run the install helper. It downloads the latest installer, checks the SHA-256 hash, and starts setup:
+
+```powershell
+.\scripts\Install-IronLock.ps1
+```
+
+Or [download the Windows installer](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) and run `IronLock-Setup-x64.exe` from your signed-in Windows desktop. Approve the administrator prompt. Normal use runs under the desktop account. Because this repository is private, GitHub must already be signed in on this PC for the helper or download link.
 2. Open **IronLock** from the Start menu. Check for **Service active**. For an initial trial, use a short Standard lock with a disposable test app and a domain such as `example.org`.
 3. Review **Profiles** before starting. The **Focus** profile starts empty. Add apps and websites, or turn on a preset such as Telegram. Dashboard switches save immediately. In the profile editor use **Save profile**. Enter domains or path prefixes without queries or fragments. Select **Exceptions** for allowed paths or strict study mode.
 4. **Save your work.** A live lock can terminate matching apps without prompting. Website rules use machine-wide settings that can affect other accounts. IronLock is intended for one desktop user per computer.
 5. Set **Custom duration** on the dashboard and click **Engage lock**. The dialog starts on Standard, which can be ended after a confirmation. Heavy accepts additions and extensions. Its optional emergency challenge must be chosen in advance. Frozen requires typing `LOCK`, allows no pass, and is limited to 24 hours including extensions.
 6. To reserve urgent access, enable **Usage allowance** before starting a Standard or Heavy lock. Choose 5–120 minutes and up to three uses. The default is a continuous single pass. A split bank preserves unused time on early re-lock if another use remains. **Extend lock by time used** preserves the remaining focus time during a pass.
 7. During a lock, use **Use pass** and select the apps or sites you need. Group buttons such as **Select Telegram** add matching apps and domains to your current selection. Review the selected items and any warnings before activating. Overlapping locks remain independent. Hover over the floating countdown for the released items or use **Re-lock now** to end the pass early.
-8. Use **Schedule** for weekly windows or daily foreground caps. Leave the tray running for active-tab checks, usage tracking, notifications and the floating countdown. Closing the main window hides it. Exiting the tray leaves service-managed locks in force.
+8. Use **Schedule** for weekly windows or daily foreground caps. Leave the tray running for active-tab checks, optional usage totals, notifications and the floating countdown. Closing the main window hides it. Exiting the tray leaves service-managed locks in force.
+9. Open **Usage** or **Settings** if you want local app and website totals. Recording stays off until you turn it on. Only names and domains are stored, and you can pause or clear them.
 
 If a page stays blocked after a pass, check that the address in the browser matches the one you selected. IronLock checks the local hosts file and browser policy lists for the selected addresses for up to four seconds. This check stays on the computer and makes no requests to the sites. Reload the page once the pass is active. Browsers can keep a cached policy until you restart them.
 
@@ -68,7 +75,11 @@ Lock time comes from the service. Overlapping locks count once, and time when al
 
 ![Weekly productivity rate in Analytics in simulation](docs/images/Analytics.png)
 
-IronLock does not keep a history of the apps or websites you open. Daily limits look at the current foreground window only while a limit is active, and they store the minutes used for that limit.
+## Usage
+
+Usage totals are optional and off by default. Turn them on in **Usage** or **Settings** if you want to see where time went. IronLock then stores daily totals by app name and website domain on this computer only. Full addresses, page titles and queries are not saved. Pause or clear the totals at any time.
+
+Daily limits look at the current foreground window only while a limit is active, and they store the minutes used for that limit.
 
 Timer records, category names and daily totals are stored in `%LocalAppData%\IronLock\activity.db` under the desktop account and survive reinstalling. To remove the personal timer log, exit the tray and remove only `activity.db` and any accompanying `activity.db-wal` and `activity.db-shm` files in this folder. The service uses its own database under ProgramData.
 

@@ -1,0 +1,9 @@
+IronLock is installed.
+
+Open IronLock from the desktop, Start menu, or tray. Check that the sidebar says Service active.
+
+The Focus profile starts empty. Add the apps and websites you want to block, then try a short Standard lock.
+
+Usage totals stay off until you turn them on. Nothing is uploaded.
+
+If Windows SmartScreen appears, choose More info, confirm the publisher warning is expected for this unsigned build, then continue only if the SHA-256 hash matches the release notes.

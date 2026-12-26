@@ -1,11 +1,9 @@
 IronLock installs a local Windows service for the signed-in desktop user.
 
-IronLock does not collect, upload or sell information from this computer. It has no account and no telemetry.
+IronLock does not create an account, send telemetry, or upload information from this computer. Optional usage totals stay off until you turn them on, and they never leave this PC.
 
 Starting a lock can close matching desktop apps without saving. Save your work first. Website rules change machine-level browser policies and the Windows hosts file during locks. These changes affect other users of this PC. Use IronLock on a personal computer where you have permission to manage these settings.
 
 Keep the tray running for tab checks and daily limits. Browser support varies. No block starts during a first installation. The Focus profile starts empty so you choose what to block.
-
-The timer stores only the Focus and Break sessions you start. Daily limits look at the current foreground window while a limit is active and do not keep an app or website history.
 
 Uninstalling ends active locks, removes schedules and daily caps, and restores IronLock-managed entries. Profiles, pass notes and timer history stay in the protected local database for reinstallation.

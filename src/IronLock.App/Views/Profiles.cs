@@ -69,7 +69,7 @@ public partial class MainWindow
                     var d=new OpenFileDialog{Filter="Windows application (*.exe)|*.exe",CheckFileExists=true};
                     if(d.ShowDialog(this)==true) _=AddApp(d.FileName);
                 })).Space(b:12));
-            if (p.Apps.Length==0) panel.Children.Add(Text("No desktop apps selected.",14,"Dim").Space(t:16));
+            if (p.Apps.Length==0) panel.Children.Add(Text("No desktop apps selected. Add a running app, an installed app, or browse to an .exe.",14,"Dim").Space(t:16));
             foreach(var a in p.Apps)
             {
                 var badge=InstalledAppScanner.IconFor(a.Path);

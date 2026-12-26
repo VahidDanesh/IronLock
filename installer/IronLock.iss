@@ -1,7 +1,7 @@
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.4.0
+AppVersion=1.5.0
 AppPublisher=IronLock
 DefaultDirName={autopf}\IronLock
 DisableDirPage=yes
@@ -22,9 +22,12 @@ CloseApplications=yes
 CloseApplicationsFilter=IronLock.App.exe
 RestartApplications=no
 InfoBeforeFile=BeforeInstall.txt
+InfoAfterFile=AfterInstall.txt
+DisableWelcomePage=no
 
 [Tasks]
-Name: "tray"; Description: "Start the IronLock tray when I sign in"; GroupDescription: "Foreground usage and tab checks"
+Name: "tray"; Description: "Start IronLock when I sign in"; GroupDescription: "Keep tab checks and optional usage available"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
 
 [Files]
 Source: "..\artifacts\publish\IronLock.Service.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: ServiceNeedsUpdate
@@ -32,6 +35,7 @@ Source: "..\artifacts\publish\IronLock.App.exe"; DestDir: "{app}"; Flags: ignore
 
 [Icons]
 Name: "{autoprograms}\IronLock"; Filename: "{app}\IronLock.App.exe"
+Name: "{autodesktop}\IronLock"; Filename: "{app}\IronLock.App.exe"; Tasks: desktopicon
 Name: "{userstartup}\IronLock"; Filename: "{app}\IronLock.App.exe"; Parameters: "--tray"; Tasks: tray
 
 [Run]

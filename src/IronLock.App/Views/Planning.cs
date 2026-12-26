@@ -40,7 +40,7 @@ public partial class MainWindow
                 Text($"{days}   {FormatMinute(r.Start)} – {FormatMinute(r.End)}",13,"Dim").Space(t:4)),
                 Row(Link("Edit",()=>StartDialog(Profile(r.ProfileId),r)),Link("Remove",()=>_=Send(new(Op.RemoveSchedule,r.Id))))).Space(t:11,b:11));
         }
-        if (state.Schedules.Count==0)week.Children.Add(Text("Choose a profile above, then add its first recurring time block.",13,"Dim"));
+        if (state.Schedules.Count==0)week.Children.Add(Text("Choose a profile with at least one app or website, then add its first recurring time block.",13,"Dim"));
         var amount=Field("20",4);
         var add=Btn("Add daily cap",()=>{
             if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=Send(new(Op.SaveBudget,Budget:new(Guid.NewGuid(),Selected.Id,n)));
@@ -153,7 +153,20 @@ public partial class MainWindow
     {
         var theme=Toggle("Light Glass",App.Light);
         theme.Click+=(_,_)=>{App.Theme(theme.IsChecked==true,!test);Draw();};
+        var usage=Toggle("Show local usage totals",false);
+        usage.Name="UsageOptIn";
+        _=activity.Read(db=>db.Enabled).ContinueWith(t=>{
+            if(t.IsCompletedSuccessfully) Dispatcher.BeginInvoke(()=>usage.IsChecked=t.Result);
+        });
+        usage.Click+=async (_,_)=>{
+            bool on=usage.IsChecked==true;
+            try { await activity.Read(db=>{ db.SetEnabled(on); return true; }); Toast(on?"Usage recording is on. Totals stay on this computer.":"Usage recording is off."); }
+            catch(Exception) { Toast("Could not update usage recording."); }
+        };
         return Stack(Surface(Stack(H("Appearance").Space(b:15),theme)),
+            Surface(Stack(H("Usage").Space(b:10),
+                Text("Optional. When on, IronLock stores only app names and website domains on this computer so you can see where time went. Nothing is uploaded.",14,"Dim").Space(b:12),
+                usage)).Space(t:17),
             Surface(Stack(H("Protection").Space(b:13),Text(client.Local?
             "Simulation runs in memory. Closing the tray clears it. Apps, tabs, policies and hosts stay untouched.":
             "The Windows service manages timers, browser policies, hosts entries and matching apps. Website changes can affect every user on this PC.",
@@ -161,7 +174,7 @@ public partial class MainWindow
             Text("Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.",14,"Dim").Space(t:12))).Space(t:17),
             Surface(Stack(H("Privacy").Space(b:10),
                 Text("IronLock does not collect, upload or sell information from this computer. It has no account, telemetry or network service.",14,"Dim"),
-                Text("The timer stores only the Focus and Break sessions you start. Daily limits look at the current foreground window while a limit is active and do not keep an app or website history. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),
+                Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),
                 Text($"IronLock   ·   Windows x64   ·   {typeof(App).Assembly.GetName().Version?.ToString(3)}",13,"Accent",true).Space(t:18))).Space(t:17));
     }
 }
