@@ -2,9 +2,9 @@
 
 A Windows 10/11 x64 focus timer with a WPF desktop client and a local Windows service. All interface text is in English.
 
-[![Download for Windows x64](docs/images/download-windows.svg)](https://github.com/po-azarakhsh/IronLocker/releases/latest/download/IronLock-Setup-x64.exe)
+[![Download for Windows x64](docs/images/download-windows.svg)](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe)
 
-[Release notes and SHA-256 checksum](https://github.com/po-azarakhsh/IronLocker/releases/latest) · [Installation guide](#install-and-use) · [Build from source](#build-and-verify)
+[Release notes and SHA-256 checksum](https://github.com/VahidDanesh/IronLock/releases/latest) · [Installation guide](#install-and-use) · [Build from source](#build-and-verify) · [Privacy](PRIVACY.md)
 
 The installer includes the .NET runtime. It is unsigned and needs administrator approval to install the local service. Windows may show a warning.
 
@@ -25,7 +25,7 @@ Keep both executables in the same folder. **Simulation** appears in the sidebar.
 
 ## Install and use
 
-1. [Download the Windows installer](https://github.com/po-azarakhsh/IronLocker/releases/latest/download/IronLock-Setup-x64.exe) or [build it from source](#build-and-verify). Run `IronLock-Setup-x64.exe` from your signed-in Windows desktop on a personal computer and approve the administrator prompt. Normal use runs under the desktop account.
+1. [Download the Windows installer](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) or [build it from source](#build-and-verify). Run `IronLock-Setup-x64.exe` from your signed-in Windows desktop on a personal computer and approve the administrator prompt. Normal use runs under the desktop account. Compare the file hash with the release `SHA256SUMS.txt` before installing.
 2. Open **IronLock** from the Start menu. Check for **Service active**. For an initial trial, use a short Standard lock with a disposable test app and a domain such as `example.org`.
 3. Review **Profiles** before starting. The **Focus** profile starts empty. Add apps and websites, or turn on a preset such as Telegram. Dashboard switches save immediately. In the profile editor use **Save profile**. Enter domains or path prefixes without queries or fragments. Select **Exceptions** for allowed paths or strict study mode.
 4. **Save your work.** A live lock can terminate matching apps without prompting. Website rules use machine-wide settings that can affect other accounts. IronLock is intended for one desktop user per computer.
