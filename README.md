@@ -2,19 +2,19 @@
 
 IronLock is a Windows focus locker. It can block chosen apps and websites for a set time so you can stay on task.
 
-This private repository is based on [po-azarakhsh/IronLocker](https://github.com/po-azarakhsh/IronLocker). Credit for the original app goes to that project.
+This project is based on [po-azarakhsh/IronLocker](https://github.com/po-azarakhsh/IronLocker). Credit for the original app goes to that project.
 
 ![IronLock dashboard](docs/images/dashboard.png)
 
 ## Install
 
-1. Download [IronLock-Setup-x64.exe](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) from the private release page. You need access to this repository.
+1. Download [IronLock-Setup-x64.exe](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) from the [latest release](https://github.com/VahidDanesh/IronLock/releases/latest).
 2. Run the installer on your Windows desktop and approve the administrator prompt.
 3. Open **IronLock** from the Start menu and check for **Service active**.
 
 The installer includes the .NET runtime. It is unsigned, so Windows may show a warning. Compare the file hash with [SHA256SUMS.txt](https://github.com/VahidDanesh/IronLock/releases/latest) if you want to verify the download.
 
-You can also run `.\scripts\Install-IronLock.ps1` from this repository. It downloads the latest installer, checks the hash, and starts setup.
+You can also run `.\scripts\Install-IronLock.ps1`. It downloads the latest installer, checks the hash, and starts setup.
 
 ## First lock
 

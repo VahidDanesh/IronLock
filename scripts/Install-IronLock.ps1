@@ -14,7 +14,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     $tag = if ($Version -eq "latest") { @() } else { @($Version) }
     gh release download @tag --repo $repo --pattern "IronLock-Setup-x64.exe" --pattern "SHA256SUMS.txt" --dir $folder --clobber
 } else {
-    throw "Install GitHub CLI and run 'gh auth login', or download IronLock-Setup-x64.exe from the private release page."
+    throw "Install GitHub CLI and run 'gh auth login', or download IronLock-Setup-x64.exe from the latest release page."
 }
 
 if (-not (Test-Path -LiteralPath $installer)) { throw "The release does not include IronLock-Setup-x64.exe." }
