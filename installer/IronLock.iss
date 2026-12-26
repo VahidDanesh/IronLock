@@ -1,7 +1,7 @@
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.9.1
+AppVersion=1.9.2
 AppPublisher=IronLock
 DefaultDirName={code:InstallRoot}
 DisableDirPage=yes
@@ -95,6 +95,9 @@ begin
   Result := (PageID = ModePage.ID) and (ExpandConstant('{param:MODE|}') <> '');
 end;
 
+function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): Integer;
+  external 'ShellExecuteW@shell32.dll stdcall';
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   ResultCode: Integer;
@@ -108,10 +111,12 @@ begin
     Params := '/MODE=full /ALLUSERS';
     if ExpandConstant('{param:TASKS|}') <> '' then
       Params := Params + ' /TASKS="' + ExpandConstant('{param:TASKS}') + '"';
-    if ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, ResultCode) then
+    { Inno Setup blocks ShellExec from launching Setup itself, so no UAC prompt appears. }
+    ResultCode := ShellExecute(WizardForm.Handle, 'runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW);
+    if ResultCode > 32 then
       WizardForm.Close
     else
-      MsgBox('IronLock needs administrator approval for full protection. Choose This account only, or approve the prompt.', mbError, MB_OK);
+      MsgBox('Windows did not approve administrator rights for full protection. Choose This account only, or try Full protection again and approve the prompt.', mbError, MB_OK);
     Result := False;
   end;
 end;
