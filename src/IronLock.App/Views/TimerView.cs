@@ -111,7 +111,7 @@ internal sealed partial class TimerView : StackPanel
     {
         var ms=continuous?session?.ContinuousElapsed(tracker.Now):session?.Elapsed(tracker.Now);
         var clock=Text(Time(ms??0),size,color,true);
-        clock.FontFamily=new("Cascadia Mono, Consolas");
+        clock.FontFamily=new("Segoe UI");
         clock.TextWrapping=TextWrapping.NoWrap;
         if(session is {Stop:null}) running.Add(clock,(session,continuous));
         return clock;
@@ -143,8 +143,8 @@ internal sealed partial class TimerView : StackPanel
         button.Height=44;
         if(!focus)
         {
-            button.Background=Brush("#202BC995");
-            button.BorderBrush=Brush("#5049DCAE");
+            button.Background=Brush("Hover");
+            button.BorderBrush=Brush("Green");
         }
         actions.Add(button);
         var today=Digits(null,17,accent);
@@ -159,7 +159,7 @@ internal sealed partial class TimerView : StackPanel
         Grid.SetColumn(divider,1);
         summary.Children.Add(divider);
         var card=Surface(Stack(heading,time,note,button,summary.Space(t:10)),15);
-        if(active) card.BorderBrush=Brush(focus?"#A38E89FF":"#9951D8B4");
+        if(active) card.BorderBrush=Brush(focus?"Accent":"Green");
         return card;
     }
 

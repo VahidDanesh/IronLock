@@ -72,7 +72,7 @@ public static class BuiltInPresets
         return profile with { Apps = [..profile.Apps, WhatsAppRoot] };
     }
 
-    public static readonly Preset[] All =
+    public static readonly Preset[] LegacySocial =
     [
         new("Telegram", [new("Telegram.exe", Original: "Telegram.exe", Product: "Telegram Desktop"),
             new("Unigram.exe"), new("Kotatogram.exe")], ["web.telegram.org", "t.me", "telegram.me", "telegram.org"]),
@@ -84,20 +84,84 @@ public static class BuiltInPresets
             ["instagram.com", "www.instagram.com", "m.instagram.com", "i.instagram.com", "instagr.am"])
     ];
 
-    public static BlockProfile SocialDefault() => new()
+    public static readonly Preset[] All =
+    [
+        ..LegacySocial,
+        new("Facebook", [new("Facebook.exe")],
+            ["facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.com", "fb.me"]),
+        new("TikTok", [new("TikTok.exe")],
+            ["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com"]),
+        new("Reddit", [new("Reddit.exe")],
+            ["reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com", "redd.it"]),
+        new("Snapchat", [new("Snapchat.exe")],
+            ["snapchat.com", "www.snapchat.com", "web.snapchat.com"]),
+        new("LinkedIn", [new("LinkedIn.exe")],
+            ["linkedin.com", "www.linkedin.com", "lnkd.in"])
+    ];
+
+    public static BlockProfile SocialDefault() => WithSocial(new() { Name = "Social apps" });
+
+    public static BlockProfile WithSocial(BlockProfile profile) => profile.Add(
+        All.SelectMany(x => x.Apps), All.SelectMany(x => x.Sites));
+
+    private static readonly AppRule[] LegacyGamingApps = [new("Steam.exe"), new("Discord.exe")];
+    private static readonly string[] LegacyGamingSites =
+        ["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"];
+    private static readonly string[] StudyExceptions =
+        ["youtube.com", "scholar.google.com", "github.com", "stackoverflow.com", "arxiv.org"];
+
+    public static BlockProfile GamingDefault() => WithSocial(new()
     {
-        Name = "Social apps",
-        Apps = All.SelectMany(x => x.Apps).ToArray(),
-        Sites = All.SelectMany(x => x.Sites).ToArray()
-    };
+        Name = "Gaming & Entertainment",
+        Apps =
+        [
+            new("Steam.exe"), new("Discord.exe"), new("EpicGamesLauncher.exe"), new("Battle.net.exe"),
+            new("GalaxyClient.exe"), new("EADesktop.exe"), new("upc.exe"), new("RobloxPlayerBeta.exe")
+        ],
+        Sites =
+        [
+            "twitch.tv", "store.steampowered.com", "discord.com", "netflix.com", "epicgames.com",
+            "battle.net", "gog.com", "ea.com", "ubisoft.com", "roblox.com", "disneyplus.com", "hulu.com"
+        ]
+    });
+
+    public static BlockProfile StudyDefault() => WithSocial(new()
+    {
+        Name = "Strict Study Allowlist",
+        Study = true,
+        Exceptions = StudyExceptions
+    });
 
     public static List<BlockProfile> Seed() =>
     [
-        new() { Name = "Focus" },
-        SocialDefault(),
-        new() { Name = "Gaming & Entertainment", Apps = [new("Steam.exe"), new("Discord.exe")],
-            Sites = ["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"] },
-        new() { Name = "Strict Study Allowlist", Study = true, Exceptions =
-            ["youtube.com", "scholar.google.com", "github.com", "stackoverflow.com", "arxiv.org"] }
+        WithSocial(new() { Name = "Focus" }).Normalize(),
+        SocialDefault().Normalize(),
+        GamingDefault().Normalize(),
+        StudyDefault().Normalize()
     ];
+
+    // Apply once on upgrade. Only refill profiles that still match the old defaults.
+    public static BlockProfile UpgradeDefaultPresets(BlockProfile profile)
+    {
+        if (profile.Name == "Focus" && profile.Empty)
+            return WithSocial(profile);
+        if (profile.Name == "Gaming & Entertainment" && IsLegacyGaming(profile))
+            return GamingDefault() with { Id = profile.Id };
+        if (profile.Name == "Strict Study Allowlist" && IsLegacyStudy(profile))
+            return StudyDefault() with { Id = profile.Id };
+        if (profile.Name == "Social apps" && !All.All(p => p.Selected(profile)))
+            return WithSocial(profile);
+        if (LegacySocial.All(p => p.Selected(profile)) && All.Any(p => !p.Selected(profile)))
+            return WithSocial(profile);
+        return profile;
+    }
+
+    private static bool IsLegacyGaming(BlockProfile profile) =>
+        !profile.Study && profile.Exceptions.Length == 0 &&
+        profile.Apps.Select(a => a.Key).OrderBy(x => x).SequenceEqual(LegacyGamingApps.Select(a => a.Key).OrderBy(x => x)) &&
+        profile.Sites.OrderBy(x => x).SequenceEqual(LegacyGamingSites.OrderBy(x => x));
+
+    private static bool IsLegacyStudy(BlockProfile profile) =>
+        profile.Study && profile.Apps.Length == 0 && profile.Sites.Length == 0 &&
+        profile.Exceptions.OrderBy(x => x).SequenceEqual(StudyExceptions.OrderBy(x => x));
 }

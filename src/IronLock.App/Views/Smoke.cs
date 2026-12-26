@@ -47,7 +47,7 @@ public partial class MainWindow
             await Render("dashboard");
             await TestCustomDuration(Render);
             Modal("start",()=>StartDialog(Selected));
-            Modal("weekly",()=>StartDialog(Selected,new(Guid.NewGuid(),Selected.Id,79,540,780,new(Pass:new(30)))));
+            Modal("weekly",()=>StartDialog(Selected,new(Guid.NewGuid(),Selected.Id,62,540,780,new(Pass:new(30)))));
             foreach(int i in new[]{1,2,3,UsagePage,SettingsPage}){Navigate(i);await Render(titles[i]);}
             Navigate(0);
             await Send(new(Op.Start,Selected.Id,Options:new(60,Tier.Heavy,Pass:new(30))));
@@ -213,13 +213,13 @@ public partial class MainWindow
         minutes.Text="30";
         Click("SaveFocusReminder");
         await Until(()=>minutes.IsEnabled && !save.IsEnabled);
-        if(Value("ProductivityRate")=="—" || Value("TodayLockTime")!=TimerView.Time(lockMinutes[^1]*60000L)
-            || Value("MatchedDays")!="6 of 7" || Value("PeriodRate")=="—")
+        if(Value("ProductivityRate")=="No overlap yet" || Value("TodayLockTime")!=TimerView.Time(lockMinutes[^1]*60000L)
+            || Value("MatchedDays")!="6 of 7" || Value("PeriodRate")=="No overlap yet")
             throw new Exception("Missing lock time or productivity rate.");
         activity.SetLockTimes(null);
-        await Until(()=>Value("ProductivityRate")=="—" && Value("TodayLockTime")=="—" && Value("PeriodRate")=="—");
+        await Until(()=>Value("ProductivityRate")=="No overlap yet" && Value("TodayLockTime")=="—" && Value("PeriodRate")=="No overlap yet");
         activity.SetLockTimes(state.Stats,matches);
-        await Until(()=>Value("ProductivityRate")!="—");
+        await Until(()=>Value("ProductivityRate")!="No overlap yet");
         if(Children<TextBlock>(Body).Single(t=>t.Name=="BreakAllTime").Text!=TimerView.Time(
             timerView.Report!.HistoryAt(activity.Now).AllTime.BreakMs))
             throw new Exception("Break total differs from recorded history.");

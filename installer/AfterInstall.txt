@@ -2,7 +2,7 @@ IronLock is installed.
 
 Open IronLock from the desktop, Start menu, or tray. Check that the sidebar says Service active.
 
-The Focus profile starts empty. Add the apps and websites you want to block, then try a short Standard lock.
+Focus, Gaming & Entertainment, and Strict Study Allowlist start with the social media presets on. Turn a preset off if you want a different set, then try a short Standard lock.
 
 Usage totals stay off until you turn them on. Nothing is uploaded.
 

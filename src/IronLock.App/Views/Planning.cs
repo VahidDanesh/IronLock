@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -12,50 +13,164 @@ public partial class MainWindow
     private static string FormatMinute(int m)=>$"{m/60:D2}:{m%60:D2}";
     private BlockProfile Profile(Guid id)=>state.Profiles.First(p=>p.Id==id);
 
+    private void AddSchedule(int? day=null)
+    {
+        if (Selected.Empty) { Toast("Add apps or websites to this profile first."); return; }
+        int mask=day is int d ? 1<<d : 62;
+        StartDialog(Selected,new(Guid.NewGuid(),Selected.Id,mask,540,780,new()));
+    }
+
+    private async Task SetCap(BlockProfile profile,int minutes)
+    {
+        if (profile.Empty) { Toast("Add apps or websites to this profile first."); return; }
+        if (minutes is < 1 or > 1440) { Toast("Choose 1 to 1,440 minutes."); return; }
+        var existing=state.Budgets.Find(b=>b.ProfileId==profile.Id);
+        var budget=new AllowanceBudget(existing?.Id??Guid.NewGuid(),profile.Id,minutes);
+        await Send(new(Op.SaveBudget,Budget:budget),()=>Toast(existing==null
+            ?profile.Name+" is capped at "+minutes+" minutes a day"
+            :profile.Name+" daily cap is now "+minutes+" minutes"));
+    }
+
+    private static Border Tap(Border box,Action click)
+    {
+        box.Cursor=Cursors.Hand;
+        box.MouseLeftButtonUp+=(_,e)=>{ click(); e.Handled=true; };
+        return box;
+    }
+
+    private FrameworkElement CapCard(AllowanceBudget budget)
+    {
+        var profile=Profile(budget.ProfileId);
+        int left=Math.Max(0,budget.Minutes*60-budget.Used);
+        times[budget.Id]=Text(Clock(left)+" left",14,"Amber",true);
+        budgetMeters[budget.Id]=new BudgetMeter();
+        budgetMeters[budget.Id].Update(budget.Used,budget.Minutes);
+        var amount=Field(budget.Minutes.ToString(),4);
+        amount.Width=72;
+        amount.Name="DailyCapMinutes";
+        var chips=Wrap(new[]{15,30,45,60,90}.Select(m=>Btn(m+" min",()=>_=SetCap(profile,m),budget.Minutes==m).Space(r:6,b:8)).ToArray());
+        var body=Stack(
+            Pair(Stack(Text(profile.Name,14,"Ink",true),Text(budget.Minutes+" minutes a day",13,"Dim").Space(t:3)),
+                Row(times[budget.Id],Link("Remove",()=>{
+                    if(Confirm("Remove daily cap?",profile.Name+" will no longer lock at a daily limit.","Remove"))
+                        _=Send(new(Op.RemoveBudget,budget.Id));
+                }).Space(l:10))),
+            Text(budget.Used/60+" of "+budget.Minutes+" minutes used today",13,"Dim").Space(t:10,b:6),
+            budgetMeters[budget.Id].Space(b:12),
+            chips,
+            Pair(Hint(amount,"Minutes").Space(r:10),Btn("Change cap",()=>{
+                if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=SetCap(profile,n);
+                else Toast("Enter a number of minutes.");
+            })));
+        return Surface(body,14,"Input",10).Space(b:10);
+    }
+
     private FrameworkElement Schedule()
     {
         HeaderAction.Content=ProfilePicker();
-        var heading=Pair(H("Weekly focus hours"),Btn("+ Add schedule",()=>StartDialog(Selected,
-            new(Guid.NewGuid(),Selected.Id,79,540,780,new())),true));
-        var week=Stack(heading.Space(b:16));
+        bool socialOn=BuiltInPresets.All.Any(x=>x.Selected(Selected));
+        var social=state.Profiles.Find(p=>p.Name=="Social apps");
+        var heading=Pair(H("Weekly focus hours"),Btn("+ Add schedule",()=>AddSchedule(),true));
+        var week=Stack(heading.Space(b:8),
+            Text("Click a day to add hours. Click a time block to edit it. The selected profile locks during those hours.",13,"Dim").Space(b:14));
         var cells=Enumerable.Range(0,7).Select(d=>{
             var today=(int)DateTime.Today.DayOfWeek==d;
             var column=Stack(Center(Text(Day(d),13,today?"Accent":"Dim",true)).Space(b:9));
-            foreach(var rule in state.Schedules.Where(r=>(r.Days & (1<<d))!=0).OrderBy(r=>r.Start))
+            var rules=state.Schedules.Where(r=>(r.Days & (1<<d))!=0).OrderBy(r=>r.Start).ToArray();
+            foreach(var rule in rules)
             {
                 var block=Surface(Center(Stack(Text(FormatMinute(rule.Start),13,"Accent",true),
                     Text(FormatMinute(rule.End),13,"Dim"))),7,"Selected",9).Space(b:6);
-                block.ToolTip=Profile(rule.ProfileId).Name;
-                column.Children.Add(block);
+                block.ToolTip="Edit "+Profile(rule.ProfileId).Name;
+                column.Children.Add(Tap(block,()=>StartDialog(Profile(rule.ProfileId),rule)));
             }
-            if(column.Children.Count==1) column.Children.Add(Center(Text("–",16,"Muted")));
-            return Surface(column,9,"Input",11);
+            if(rules.Length==0) column.Children.Add(Center(Text("Add",13,"Muted")));
+            var cell=Surface(column,9,"Input",11);
+            cell.ToolTip="Add hours on "+Day(d);
+            return Tap(cell,()=>AddSchedule(d));
         }).ToArray();
         week.Children.Add(Columns(6,cells).Space(b:15));
         foreach(var r in state.Schedules)
         {
             week.Children.Add(Line());
             string days=string.Join(", ",Enumerable.Range(0,7).Where(i=>(r.Days & (1<<i))!=0).Select(Day));
-            week.Children.Add(Pair(Stack(Text(Profile(r.ProfileId).Name+" · "+r.Options.Tier,14,"Ink",true),
+            var row=Pair(Stack(Text(Profile(r.ProfileId).Name+", "+r.Options.Tier,14,"Ink",true),
                 Text($"{days}   {FormatMinute(r.Start)} – {FormatMinute(r.End)}",13,"Dim").Space(t:4)),
-                Row(Link("Edit",()=>StartDialog(Profile(r.ProfileId),r)),Link("Remove",()=>_=Send(new(Op.RemoveSchedule,r.Id))))).Space(t:11,b:11));
+                Row(Link("Edit",()=>StartDialog(Profile(r.ProfileId),r)),Link("Remove",()=>{
+                    if(Confirm("Remove schedule?",Profile(r.ProfileId).Name+" will no longer lock on this timetable.","Remove"))
+                        _=Send(new(Op.RemoveSchedule,r.Id));
+                })));
+            week.Children.Add(Tap(new Border { Child=row, Background=Brushes.Transparent, Padding=new(0,11,0,11) },
+                ()=>StartDialog(Profile(r.ProfileId),r)));
         }
-        if (state.Schedules.Count==0)week.Children.Add(Text("Choose a profile with at least one app or website, then add its first recurring time block.",13,"Dim"));
-        var amount=Field("20",4);
-        var add=Btn("Add daily cap",()=>{
-            if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=Send(new(Op.SaveBudget,Budget:new(Guid.NewGuid(),Selected.Id,n)));
-            else Toast("Enter a number of minutes.");
-        });
-        var budgets=Stack(H("Daily usage limits"),Text("Time in the foreground counts while IronLock is in the tray. At the limit, the profile locks until midnight.",13,"Dim").Space(t:7,b:17),
-            Label(Selected.Name+"  ·  Minutes per day"),Pair(amount.Space(r:10),add).Space(b:13));
-        foreach(var b in state.Budgets)
+        if (state.Schedules.Count==0)week.Children.Add(Text(Selected.Empty
+            ?"Add apps or websites to this profile first, then add a weekly time block."
+            :"No weekly hours yet. Click a day, or add a schedule, to lock this profile automatically.",13,"Dim"));
+
+        var selectedCap=state.Budgets.Find(b=>b.ProfileId==Selected.Id);
+        var amount=Field("",4);
+        amount.Width=88;
+        amount.Name="DailyCapMinutes";
+        var budgets=Stack(H("Daily cap"),
+            Text("Counts time while an app or website from "+Selected.Name+" is in front. Keep the tray running. At the limit, this profile locks until midnight.",13,"Dim").Space(t:7,b:8),
+            Text(socialOn
+                ?"Social apps that are on in this profile count toward the cap."
+                :"Turn social presets on in this profile if those apps should count toward the cap.",13,"Dim").Space(b:14));
+        if (Selected.Empty)
+            budgets.Children.Add(Text("Add apps or websites to this profile first, then set a daily cap.",13,"Dim"));
+        else if (selectedCap!=null)
+            budgets.Children.Add(CapCard(selectedCap));
+        else
         {
-            budgets.Children.Add(Line());
-            times[b.Id]=Text(Clock(b.Minutes*60-b.Used)+" left",14,"Amber",true);
-            budgets.Children.Add(Pair(Stack(Text(Profile(b.ProfileId).Name,14,"Ink",true),Text(b.Minutes+" minutes daily",13,"Dim")),
-                Row(times[b.Id],Link("Remove",()=>_=Send(new(Op.RemoveBudget,b.Id))).Space(l:10))).Space(t:10,b:8));
+            budgets.Children.Add(Text("Choose a daily limit for "+Selected.Name+".",13,"Dim").Space(b:8));
+            budgets.Children.Add(Wrap(new[]{15,30,45,60,90}.Select(m=>Btn(m+" min",()=>_=SetCap(Selected,m)).Space(r:6,b:8)).ToArray()));
+            budgets.Children.Add(Pair(Hint(amount,"Minutes").Space(r:10),Btn("Set daily cap",()=>{
+                if(int.TryParse(LockDuration.NormalizeDigits(amount.Text),out int n)) _=SetCap(Selected,n);
+                else Toast("Enter a number of minutes.");
+            },true)).Space(t:4));
         }
-        return Stack(Surface(week),Surface(budgets).Space(t:18));
+
+        var others=state.Budgets.Where(b=>b.ProfileId!=Selected.Id && b.ProfileId!=social?.Id).ToArray();
+        if (others.Length>0)
+        {
+            budgets.Children.Add(Text("Other profiles",13,"Dim",true).Space(t:8,b:8));
+            foreach(var b in others) budgets.Children.Add(CapCard(b));
+        }
+
+        FrameworkElement? socialCard=null;
+        if (socialOn)
+        {
+            var socialBody=Stack(H("Social apps"),
+                Text("Set a daily cap for "+Selected.Name+". Time in the social apps that are on counts. At the limit this profile locks until midnight.",13,"Dim").Space(t:7,b:12));
+            if (selectedCap!=null)
+                socialBody.Children.Add(Text(Selected.Name+" is already capped at "+selectedCap.Minutes+" minutes a day. Change it in Daily cap above.",13,"Dim"));
+            else socialBody.Children.Add(Wrap(
+                Btn("30 min",()=>_=SetCap(Selected,30),true).Space(r:6,b:8),
+                Btn("60 min",()=>_=SetCap(Selected,60)).Space(r:6,b:8),
+                Btn("90 min",()=>_=SetCap(Selected,90)).Space(b:8)));
+            socialCard=Surface(socialBody).Space(t:18);
+        }
+        else if (social!=null && social.Id!=Selected.Id)
+        {
+            var socialCap=state.Budgets.Find(b=>b.ProfileId==social.Id);
+            var socialBody=Stack(H("Social apps"),
+                Text("This profile does not include the social presets. Cap the Social apps profile, or turn those presets on here.",13,"Dim").Space(t:7,b:12));
+            if (socialCap!=null) socialBody.Children.Add(CapCard(socialCap));
+            else socialBody.Children.Add(Wrap(
+                Btn("Open Social apps",()=>{ current=social.Id; draft=null; Draw(); },true).Space(r:6,b:8),
+                Btn("Edit profile",()=>Navigate(1)).Space(b:8)));
+            socialCard=Surface(socialBody).Space(t:18);
+        }
+        else
+        {
+            socialCard=Surface(Stack(H("Social apps"),
+                Text("Turn social presets on in this profile, then set a daily cap. Time in those apps counts toward the cap.",13,"Dim").Space(t:7,b:12),
+                Btn("Edit profile",()=>Navigate(1),true))).Space(t:18);
+        }
+
+        return socialCard==null
+            ? Stack(Surface(week),Surface(budgets).Space(t:18))
+            : Stack(Surface(week),Surface(budgets).Space(t:18),socialCard);
     }
 
     private FrameworkElement Analytics()
@@ -115,7 +230,7 @@ public partial class MainWindow
             attempts.Text=stats.Sum(x=>x.Attempts).ToString();
             streak.Text=dashboard.Streak;
             passes.Text=$"{stats.Sum(x=>x.Passes)} passes this week   ·   {ShortTime(stats.Sum(x=>x.PassSeconds))} used   ·   {ShortTime(stats.Sum(x=>x.Saved))} unused";
-            rate.Text=ProductivityLine.Percent(period.ProductivityRate);
+            rate.Text=ProductivityLine.Rate(period.ProductivityRate);
             badge.ToolTip=ProductivityLine.Summary(period);
             trend.Update(period);
             var maxSeconds=Math.Max(1,stats.Max(x=>x.Seconds));
@@ -124,11 +239,13 @@ public partial class MainWindow
             {
                 var day=period.Days[i];
                 var c=columns[i];
-                c.Detail.Text=$"{ShortTime(stats[i].Seconds)} · {stats[i].Attempts}";
+                c.Detail.Text=$"{ShortTime(stats[i].Seconds)}\n{stats[i].Attempts} blocked";
+                c.Detail.TextAlignment=TextAlignment.Center;
+                c.Detail.TextWrapping=TextWrapping.Wrap;
                 c.Locked.Height=plot.Height*stats[i].Seconds/maxSeconds;
                 c.Attempts.Height=plot.Height*stats[i].Attempts/maxAttempts;
                 c.Day.Text=day.Date==today?"Today":Day((int)day.Date.DayOfWeek);
-                c.Rate.Text=ProductivityLine.Percent(day.ProductivityRate);
+                c.Rate.Text=day.ProductivityRate.HasValue?ProductivityLine.Percent(day.ProductivityRate):"";
                 groups[i].ToolTip=c.Rate.ToolTip=timers==null?"Timer history unavailable":CategoryBreakdown.Details(day,categories);
             }
         }
@@ -151,17 +268,19 @@ public partial class MainWindow
 
     private FrameworkElement Settings()
     {
-        var theme=Toggle("Light Glass",App.Light);
+        var theme=Toggle("Light theme",App.Light);
         theme.Click+=(_,_)=>{App.Theme(theme.IsChecked==true,!test);Draw();};
-        var usage=Toggle("Show local usage totals",false);
+        var usage=Toggle("Off",false);
         usage.Name="UsageOptIn";
+        void ShowUsage(bool on) { usage.IsChecked=on; usage.Content=on?"On":"Off"; }
         _=activity.Read(db=>db.Enabled).ContinueWith(t=>{
-            if(t.IsCompletedSuccessfully) Dispatcher.BeginInvoke(()=>usage.IsChecked=t.Result);
+            if(t.IsCompletedSuccessfully) Dispatcher.BeginInvoke(()=>ShowUsage(t.Result));
         });
         usage.Click+=async (_,_)=>{
             bool on=usage.IsChecked==true;
+            ShowUsage(on);
             try { await activity.Read(db=>{ db.SetEnabled(on); return true; }); Toast(on?"Usage recording is on. Totals stay on this computer.":"Usage recording is off."); }
-            catch(Exception) { Toast("Could not update usage recording."); }
+            catch(Exception) { Toast("Could not update usage recording."); ShowUsage(!on); }
         };
         return Stack(Surface(Stack(H("Appearance").Space(b:15),theme)),
             Surface(Stack(H("Usage").Space(b:10),
@@ -175,6 +294,30 @@ public partial class MainWindow
             Surface(Stack(H("Privacy").Space(b:10),
                 Text("IronLock does not collect, upload or sell information from this computer. It has no account, telemetry or network service.",14,"Dim"),
                 Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),
-                Text($"IronLock   ·   Windows x64   ·   {typeof(App).Assembly.GetName().Version?.ToString(3)}",13,"Accent",true).Space(t:18))).Space(t:17));
+                Text($"IronLock for Windows, version {typeof(App).Assembly.GetName().Version?.ToString(3)}",13,"Accent",true).Space(t:18))).Space(t:17));
     }
+}
+
+internal sealed class BudgetMeter : Grid
+{
+    private readonly Border fill;
+    private int used, total = 1;
+
+    public BudgetMeter()
+    {
+        Height=8;
+        Children.Add(new Border { Background=Brush("Line"), CornerRadius=new(4), Height=8 });
+        fill=new Border { Background=Brush("Accent"), CornerRadius=new(4), Height=8, HorizontalAlignment=HorizontalAlignment.Left };
+        Children.Add(fill);
+        SizeChanged+=(_,_)=>Paint();
+    }
+
+    public void Update(int usedSeconds,int minutes)
+    {
+        used=Math.Max(0,usedSeconds);
+        total=Math.Max(1,minutes*60);
+        Paint();
+    }
+
+    private void Paint() => fill.Width=ActualWidth*Math.Clamp(used/(double)total,0,1);
 }

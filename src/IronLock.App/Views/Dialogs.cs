@@ -25,7 +25,7 @@ public partial class MainWindow
             Width=width,MaxHeight=Math.Min(820,SystemParameters.WorkArea.Height-36),
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
             Content=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=Stack(
-                Text(title,23,"Ink",true).Space(b:18),content).Space(24,22,24,24)}
+                H(title).Space(b:18),content).Space(24,22,24,24)}
         };
         DwmGlassHelper.Attach(w);
         w.PreviewKeyDown+=(_,e)=>{ if(e.Key==Key.Escape) w.Close(); };
@@ -59,9 +59,11 @@ public partial class MainWindow
         bool weekly=schedule!=null;
         var existing=schedule?.Options??new LockOptions();
         var pass=existing.Pass??new();
-        var content=Stack(Text(p.Name,16,"Accent",true).Space(b:12));
+        var content=Stack(
+            Text(p.Name,16,"Accent",true).Space(b:4),
+            Text($"{p.Apps.Length} apps, {p.Sites.Length} sites",13,"Dim").Space(b:14));
         var duration=new DurationInput(durationText,"Lock duration");
-        var until=Toggle("Until",false);
+        var until=Toggle("End at a clock time",false);
         var end=Field(DateTime.Now.AddHours(1).ToString("HH:mm"),5);
         end.IsEnabled=false;
         until.Click+=(_,_)=>{end.IsEnabled=until.IsChecked==true; duration.IsEnabled=!end.IsEnabled;};
@@ -72,21 +74,26 @@ public partial class MainWindow
         if(weekly)
         {
             days=Enumerable.Range(0,7).Select(i=>Toggle("",(schedule!.Days & (1<<i))!=0)).ToArray();
-            content.Children.Add(Columns(4,days.Select((d,i)=>Center(Stack(Center(Text(Day(i),12,"Dim",true)).Space(b:6),
-                d.Space(l:8)))).ToArray()).Space(b:8));
+            void Mark(int mask) { for(int i=0;i<7;i++) days[i].IsChecked=(mask & (1<<i))!=0; }
+            content.Children.Add(Wrap(
+                Btn("Weekdays",()=>Mark(62)).Space(r:6,b:8),
+                Btn("Weekend",()=>Mark(65)).Space(r:6,b:8),
+                Btn("Every day",()=>Mark(127)).Space(b:8)).Space(b:4));
+            content.Children.Add(Columns(7,days.Select((d,i)=>Center(Stack(
+                Center(Text(Day(i),12,"Dim",true)).Space(b:6),d))).ToArray()).Space(b:10));
             content.Children.Add(Columns(12,Stack(Label("From"),begin),Stack(Label("To"),finish)).Space(t:6,b:14));
             content.Children.Add(protect.Space(b:14));
         }
         else
         {
-            content.Children.Add(Label("Minutes or h:mm:ss"));
-            content.Children.Add(Columns(14,duration,until,end));
+            content.Children.Add(Label("How long"));
+            content.Children.Add(duration);
             var preview=Text("",13,"Dim").Space(t:6,b:12);
             void Preview()
             {
                 int value=duration.Seconds;
                 bool useEnd=until.IsChecked==true;
-                preview.Text=useEnd?"Local end time in 24-hour format":value==0?LockDuration.InputHint:
+                preview.Text=useEnd?"Ends at the time below, using 24-hour clock":value==0?"Enter minutes, for example 30, or 1:00:00":
                     $"Lock duration   {Clock(value)}" + (value>=86400?$"   ·   {value/86400}d {Clock(value%86400)}":"");
                 preview.Foreground=Brush(!useEnd && value==0?"Amber":"Dim");
             }
@@ -95,33 +102,41 @@ public partial class MainWindow
             Preview();
             content.Children.Add(preview);
         }
-        var tier=Choice(["Standard","Heavy","Frozen"],(int)existing.Tier);
+        var tier=Choice(["Standard, can end after confirmation","Heavy, cannot cancel","Frozen, no cancel and no break"],(int)existing.Tier);
         tier.Name="LockStrength";
         var emergency=Toggle("Allow emergency challenge and 5-minute wait",existing.Emergency);
         var frozen=Field("",4);
         var warning=Text("",13,"Dim").Space(t:8,b:11);
-        var enable=Toggle("Usage allowance",pass.Minutes>0);
+        var enable=Toggle("Allow a short break",pass.Minutes>0);
         var amount=Field((pass.Minutes==0?30:pass.Minutes).ToString(),3);
         var uses=Choice(["Single use","2 uses","3 uses"],pass.Uses-1);
         var cooldown=Field(pass.CooldownMinutes.ToString(),4);
         var guard=Toggle("Wait 10 seconds before use",pass.Guard);
         var net=Toggle("Extend lock by time used",pass.NetFocus);
         var quick=Columns(7,new[]{15,30,45,60}.Select(m=>Btn(m+" min",()=>amount.Text=m.ToString())).ToArray());
-        var passPanel=Stack(quick.Space(b:11),Columns(9,Stack(Label("Minutes"),amount),Stack(Label("Bank"),uses),Stack(Label("Cooldown (min)"),cooldown)),
+        var passPanel=Stack(quick.Space(b:11),Columns(9,Stack(Label("Minutes"),amount),Stack(Label("Uses"),uses),Stack(Label("Wait between (min)"),cooldown)),
             guard.Space(t:13),net.Space(t:11)).Space(t:12);
-        content.Children.Add(Label("Lock strength"));
+        var moreOpen=existing.Emergency || pass.Minutes>0;
+        var more=Toggle("More options",moreOpen);
+        var extra=Stack();
+        if(!weekly) extra.Children.Add(Columns(14,until,end).Space(b:10));
+        extra.Children.Add(emergency.Space(b:6));
+        extra.Children.Add(enable.Space(t:4));
+        extra.Children.Add(passPanel);
+        extra.Visibility=moreOpen?Visibility.Visible:Visibility.Collapsed;
+        more.Click+=(_,_)=>extra.Visibility=more.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+        content.Children.Add(Label("How strict"));
         content.Children.Add(tier);
         content.Children.Add(warning);
         content.Children.Add(frozen.Space(b:8));
-        content.Children.Add(emergency.Space(b:6));
-        content.Children.Add(enable.Space(t:8));
-        content.Children.Add(passPanel);
+        content.Children.Add(more.Space(t:4,b:8));
+        content.Children.Add(extra);
         void Update()
         {
             warning.Text=tier.SelectedIndex switch {
                 0=>"You can end this lock after a confirmation.",
                 1=>"You can add rules or extend time. You cannot cancel.",
-                _=>"No cancellation or pass. Maximum 24 hours. Type LOCK to continue."
+                _=>"No cancellation or break. Maximum 24 hours. Type LOCK to continue."
             };
             emergency.Visibility=tier.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
             frozen.Visibility=tier.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
@@ -134,10 +149,10 @@ public partial class MainWindow
         tier.SelectionChanged+=(_,_)=>Update(); enable.Click+=(_,_)=>Update(); uses.SelectionChanged+=(_,_)=>Update();
         var error=Text("",13,"Red");
         error.Visibility=Visibility.Collapsed;
-        var ok=Btn(weekly?"Save schedule":client.Local?"Start simulation":"Engage lock",null,true,"\uE72E");
+        var ok=Btn(weekly?"Save schedule":client.Local?"Start simulation":"Start lock",null,true,"\uE72E");
         ok.Name="ConfirmLock";
         content.Children.Add(Text(client.Local?"Simulation only. No apps or websites will be blocked.":
-            "Save work first. Matching apps can close without saving. Website policies apply to this computer.",13,"Amber").Space(t:16));
+            "Save your work first. Matching apps can close.\nWebsite blocks apply to this computer.",13,"Amber").Space(t:16));
         content.Children.Add(error.Space(t:6));
         content.Children.Add(ok.Space(t:7));
         var w=Dialog(weekly?"Weekly focus hours":"Start a focus lock",content,520);
@@ -194,7 +209,7 @@ public partial class MainWindow
         var extra=new DurationInput("60","Time to add");
         var hint=Text("",12);
         var extend=Btn("Extend");
-        extra.ValidateAndPreview(extend,hint,"Minutes or h:mm:ss");
+        extra.ValidateAndPreview(extend,hint,"Minutes, or 1:00:00");
         extend.Click+=async (_,_)=>{
             int value=extra.Seconds;
             if(value<=0)return;
@@ -277,7 +292,7 @@ public partial class MainWindow
         bool sending=false;
         var summary=Text("",13,"Dim");
         var warning=Text("",13,"Amber");
-        var button=Btn("Activate allowance",null,true);
+        var button=Btn("Start break",null,true);
         foreach(var preset in BuiltInPresets.All)
         {
             var keys=preset.Sites.Concat(preset.Apps.Select(x=>x.Key)).ToHashSet();
@@ -293,7 +308,7 @@ public partial class MainWindow
         whole.Click+=(_,_)=>Update();
         foreach(var item in items)item.box.Click+=(_,_)=>Update();
         var note=Field("",180);
-        var w=Dialog("Usage allowance",Stack(Text($"{ShortTime(s.Bank)} remaining · {s.Pass.Uses-s.Uses} use(s) left",14,"Dim"),
+        var w=Dialog("Short break",Stack(Text($"{ShortTime(s.Bank)} remaining · {s.Pass.Uses-s.Uses} use(s) left",14,"Dim"),
             whole.Space(t:16,b:14),scroll,summary.Space(t:10),warning.Space(t:6),
             Label("What do you need to do? (optional)").Space(t:14,b:7),note.Space(b:15),button));
         var countdown=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(250)};

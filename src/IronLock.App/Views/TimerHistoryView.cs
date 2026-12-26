@@ -121,7 +121,7 @@ internal sealed class TimerHistoryView
         var current=history.Day(today,locks);
         dayFocus.Text=Time(current.Time.FocusMs);
         dayLock.Text=ProductivityLine.LockTime(current.LockMs);
-        dayRate.Text=ProductivityLine.Percent(current.ProductivityRate);
+        dayRate.Text=ProductivityLine.Rate(current.ProductivityRate);
         TodayPanel.ToolTip=CategoryBreakdown.Details(current,categories)+"\nTaking a break keeps all locks in effect.";
         Refresh(rollover);
     }
@@ -157,7 +157,7 @@ internal sealed class TimerHistoryView
         total.Text=Time(period.Total.TotalMs);
         periodLabel.Text=$"{length}-day rate";
         matched.Text=period.LockMs==null?"—":$"{period.MatchedDays} of {length}";
-        rate.Text=ProductivityLine.Percent(period.ProductivityRate);
+        rate.Text=ProductivityLine.Rate(period.ProductivityRate);
         matched.ToolTip=rate.ToolTip=periodLabel.ToolTip=ProductivityLine.Summary(period);
         updateBody(period);
         breakdown.Update(categories,period);

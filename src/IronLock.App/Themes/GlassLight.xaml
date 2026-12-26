@@ -1,21 +1,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="Base" Color="#F4EDF3FB"/>
-  <SolidColorBrush x:Key="Rail" Color="#B3FDFEFF"/>
-  <SolidColorBrush x:Key="Card" Color="#D8FFFFFF"/>
-  <SolidColorBrush x:Key="Line" Color="#200F172A"/>
-  <SolidColorBrush x:Key="Input" Color="#E4F4F7FF"/>
-  <SolidColorBrush x:Key="Ink" Color="#0F172A"/>
-  <SolidColorBrush x:Key="Dim" Color="#51607A"/>
-  <SolidColorBrush x:Key="Muted" Color="#61718B"/>
-  <SolidColorBrush x:Key="Hover" Color="#155465A0"/>
-  <SolidColorBrush x:Key="Selected" Color="#1C5C5FF2"/>
-  <SolidColorBrush x:Key="Accent" Color="#4842CF"/>
-  <SolidColorBrush x:Key="Green" Color="#097A60"/>
-  <SolidColorBrush x:Key="Amber" Color="#B35508"/>
-  <SolidColorBrush x:Key="Red" Color="#BB2444"/>
-  <SolidColorBrush x:Key="Float" Color="#FFFAFDFF"/>
-  <SolidColorBrush x:Key="Glow" Color="#267C86F4"/>
-  <SolidColorBrush x:Key="Specular" Color="#FFFFFFFF"/>
-  <LinearGradientBrush x:Key="Rim" StartPoint="0,0" EndPoint="0.5,1"><GradientStop Color="#EEFFFFFF"/><GradientStop Color="#250F172A" Offset="1"/></LinearGradientBrush>
-  <LinearGradientBrush x:Key="Primary" StartPoint="0,0" EndPoint="1,0.7"><GradientStop Color="#6955F2"/><GradientStop Color="#437AF1" Offset="1"/></LinearGradientBrush>
+  <SolidColorBrush x:Key="Base" Color="#FFF5F5F5"/>
+  <SolidColorBrush x:Key="Rail" Color="#FFEFEFEF"/>
+  <SolidColorBrush x:Key="Card" Color="#FFFFFFFF"/>
+  <SolidColorBrush x:Key="Line" Color="#FFE5E5E5"/>
+  <SolidColorBrush x:Key="Input" Color="#FFF7F7F7"/>
+  <SolidColorBrush x:Key="Ink" Color="#FF171717"/>
+  <SolidColorBrush x:Key="Dim" Color="#FF5F5F5F"/>
+  <SolidColorBrush x:Key="Muted" Color="#FF8A8A8A"/>
+  <SolidColorBrush x:Key="Hover" Color="#FFEBEBEB"/>
+  <SolidColorBrush x:Key="Selected" Color="#FFE8E8E8"/>
+  <SolidColorBrush x:Key="Accent" Color="#FF171717"/>
+  <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFFFF"/>
+  <SolidColorBrush x:Key="Green" Color="#FF1F7A4D"/>
+  <SolidColorBrush x:Key="Amber" Color="#FF8A5A12"/>
+  <SolidColorBrush x:Key="Red" Color="#FFB42318"/>
+  <SolidColorBrush x:Key="Float" Color="#FFFFFFFF"/>
+  <SolidColorBrush x:Key="Glow" Color="#00000000"/>
+  <SolidColorBrush x:Key="Specular" Color="#00000000"/>
+  <SolidColorBrush x:Key="Rim" Color="#FFE5E5E5"/>
+  <SolidColorBrush x:Key="Primary" Color="#FF171717"/>
 </ResourceDictionary>

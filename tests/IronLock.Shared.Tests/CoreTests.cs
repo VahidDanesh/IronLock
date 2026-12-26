@@ -29,13 +29,13 @@ public class CoreTests
             new(Op.SaveProfile,Profile:s.Profile with { Sites=[] }), new(Op.RemoveProfile,s.Profile.Id),
             new(Op.Add,s.Id,new() { Exceptions=["x.com"] }),new((Op)500,s.Id)];
         foreach (var r in invalid) Assert.Throws<InvalidOperationException>(() => Send(r));
-        Send(new(Op.Add,s.Id,new() { Apps=[new("Discord.exe")], Sites=["reddit.com"] }));
+        Send(new(Op.Add,s.Id,new() { Apps=[new("Discord.exe")], Sites=["news.ycombinator.com"] }));
         Send(new(Op.Extend,s.Id,Minutes:15));
         Assert.Equal(4440, s.Remaining);
-        Assert.Contains("reddit.com",s.Effective.Sites);
+        Assert.Contains("news.ycombinator.com",s.Effective.Sites);
         Assert.Contains("x.com",s.Effective.Sites);
         Assert.Contains(s.Effective.Apps,x => x.Name == "Discord.exe");
-        Assert.DoesNotContain("reddit.com",state.Profiles[0].Sites);
+        Assert.DoesNotContain("news.ycombinator.com",state.Profiles[0].Sites);
     }
 
     [Fact]
@@ -151,7 +151,12 @@ public class CoreTests
     [Fact]
     public void PresetsAndPolicy()
     {
-        Assert.Equal(5,BuiltInPresets.All.Length);
+        Assert.Equal(10,BuiltInPresets.All.Length);
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="Facebook");
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="TikTok");
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="Reddit");
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="Snapchat");
+        Assert.Contains(BuiltInPresets.All, p => p.Name=="LinkedIn");
         var shorts = BuiltInPresets.All[2];
         Assert.Empty(shorts.Apps);
         var p = new BlockProfile { Sites=shorts.Sites }.Normalize();
@@ -163,8 +168,29 @@ public class CoreTests
         Assert.True(p.Blocks("m.youtube.com/shorts/123"));
         Assert.False(p.Blocks("notyoutube.com/shorts"));
         var study = EnforcementPlan.From([state.Profiles[3]]);
-        Assert.Equal(["*"],study.Block);
+        Assert.Contains("*",study.Block);
         Assert.Equal(state.Profiles[3].Exceptions,study.Allow);
+        foreach (var profile in BuiltInPresets.Seed())
+        {
+            Assert.All(BuiltInPresets.All, preset => Assert.True(preset.Selected(profile), profile.Name+" "+preset.Name));
+            Assert.False(profile.Empty);
+        }
+        var gaming = BuiltInPresets.Seed()[2];
+        Assert.Contains(gaming.Apps, a => a.Name=="Steam.exe");
+        Assert.Contains("netflix.com", gaming.Sites);
+        Assert.True(BuiltInPresets.Seed()[3].Study);
+        var legacyGaming = new BlockProfile { Name="Gaming & Entertainment",
+            Apps=[new("Steam.exe"), new("Discord.exe")],
+            Sites=["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"] };
+        Assert.True(BuiltInPresets.All.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming))));
+        var customGaming = legacyGaming.Add([new("CustomGame.exe")], []);
+        Assert.Same(customGaming, BuiltInPresets.UpgradeDefaultPresets(customGaming));
+        var previousSocial = BuiltInPresets.WithSocial(new() { Name="Deep Work Default" });
+        previousSocial = previousSocial with {
+            Apps=previousSocial.Apps.Where(a => BuiltInPresets.LegacySocial.Any(p => p.Apps.Any(b => b.Key==a.Key))).ToArray(),
+            Sites=previousSocial.Sites.Where(s => BuiltInPresets.LegacySocial.Any(p => p.Sites.Contains(s))).ToArray()
+        };
+        Assert.True(BuiltInPresets.All.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial))));
     }
 
     [Fact]
@@ -240,5 +266,20 @@ public class CoreTests
         Tick(0);
         LockTimerStateMachine.Advance(state,60000,"boot",Now,new HashSet<Guid>{id});
         Assert.Equal(14*3600,state.Sessions.Single().Remaining);
+    }
+
+    [Fact]
+    public void BudgetMinutesCanChangeWithoutResettingUse()
+    {
+        Guid id = state.Profiles[0].Id;
+        var cap = new AllowanceBudget(Guid.NewGuid(), id, 10);
+        Send(new(Op.SaveBudget, Budget: cap));
+        Tick(0);
+        LockTimerStateMachine.Advance(state, 60000, "boot", Now, new HashSet<Guid> { id });
+        Assert.Equal(60, state.Budgets.Single().Used);
+        Send(new(Op.SaveBudget, Budget: cap with { Minutes = 20 }));
+        Assert.Equal(20, state.Budgets.Single().Minutes);
+        Assert.Equal(60, state.Budgets.Single().Used);
+        Assert.Single(state.Budgets);
     }
 }

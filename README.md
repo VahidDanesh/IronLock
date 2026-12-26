@@ -6,6 +6,10 @@ This project is based on [po-azarakhsh/IronLocker](https://github.com/po-azarakh
 
 ![IronLock dashboard](docs/images/dashboard.png)
 
+![IronLock profiles](docs/images/profiles.png)
+
+![IronLock schedule](docs/images/schedule.png)
+
 ## Install
 
 1. Download [IronLock-Setup-x64.exe](https://github.com/VahidDanesh/IronLock/releases/latest/download/IronLock-Setup-x64.exe) from the [latest release](https://github.com/VahidDanesh/IronLock/releases/latest).
@@ -18,20 +22,27 @@ You can also run `.\scripts\Install-IronLock.ps1`. It downloads the latest insta
 
 ## First lock
 
-1. Open **Profiles**. The **Focus** profile starts empty.
-2. Add the apps and websites you want to block, or turn on a preset such as Telegram.
+1. Open **Profiles**. **Focus**, **Gaming & Entertainment**, and **Strict Study Allowlist** start with the social media presets on.
+2. Turn a preset off, or add more apps and websites, if you want a different set.
 3. Save your work. A lock can close matching apps without asking.
-4. On the dashboard, choose a short time, click **Engage lock**, and keep **Standard** selected.
+4. On the dashboard, choose a short time, click **Start lock**, and keep **Standard** selected.
 5. Standard locks can be ended after a confirmation. Heavy and Frozen are stricter.
 
 Website blocking changes this PC’s hosts file and browser policies while a lock is active. Use IronLock on a personal computer.
 
 ## Everyday use
 
+- **Profiles** holds the apps and websites a lock should block. The first five social presets stay visible. Drag a preset to reorder it. The rest are under **More presets**.
 - **Timer** tracks Focus and Break sessions that you start.
-- **Schedule** can start locks on a weekly timetable or after a daily limit.
+- **Schedule** can lock a profile on a weekly timetable. A daily cap counts time while that profile’s apps or websites are in front. Social apps that are on in the profile count toward the cap. At the limit, the profile locks until midnight.
 - **Usage** is optional and off by default. If you turn it on, IronLock stores only app names and website domains on this computer.
-- Leave the tray running for tab checks, reminders, and the countdown.
+- Leave the tray running for tab checks, reminders, daily caps, and the countdown.
+
+![IronLock timer](docs/images/Timer.png)
+
+![IronLock analytics](docs/images/Analytics.png)
+
+![IronLock usage](docs/images/Usage.png)
 
 Nothing is uploaded. Details are in [PRIVACY.md](PRIVACY.md).
 

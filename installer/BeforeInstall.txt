@@ -4,6 +4,6 @@ IronLock does not create an account, send telemetry, or upload information from 
 
 Starting a lock can close matching desktop apps without saving. Save your work first. Website rules change machine-level browser policies and the Windows hosts file during locks. These changes affect other users of this PC. Use IronLock on a personal computer where you have permission to manage these settings.
 
-Keep the tray running for tab checks and daily limits. Browser support varies. No block starts during a first installation. The Focus profile starts empty so you choose what to block.
+Keep the tray running for tab checks and daily limits. Browser support varies. No block starts during a first installation. Focus, Gaming & Entertainment, and Strict Study Allowlist start with the social media presets on. You can turn any of them off.
 
 Uninstalling ends active locks, removes schedules and daily caps, and restores IronLock-managed entries. Profiles, pass notes and timer history stay in the protected local database for reinstallation.

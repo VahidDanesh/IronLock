@@ -23,40 +23,64 @@ public partial class MainWindow
         bool locked=s!=null;
         var p=s?.Profile??draft??Selected;
         HeaderAction.Content=Row(ProfilePicker().Space(r:10),Btn("+ New",()=>{
+            if (!ConfirmDiscard()) return;
             draft=new() { Name="New profile" }; section=0; Draw();
         }));
         var input=Field(p.Name,64);
         input.IsReadOnly=locked;
-        input.TextChanged+=(_,_)=>draft=(draft??p) with { Name=input.Text };
         var body=Stack();
         var actions=Row();
-        if (locked) actions.Children.Add(Tag("Locked · Add only","Amber"));
+        if (locked)
+        {
+            actions.Children.Add(Tag("Locked · Add only","Amber"));
+            body.Children.Add(Pair(input.Space(r:14),actions).Space(b:10));
+        }
         else
         {
             if (p.Id==Selected.Id) actions.Children.Add(Link("Delete",()=>{
                 if(Confirm("Delete profile?",p.Name+" will be removed from this computer.","Delete"))
                     _=Send(new(Op.RemoveProfile,p.Id),()=>{ draft=null; current=Guid.Empty; });
             }).Space(r:10));
-            actions.Children.Add(Btn("Save profile",()=>_=Send(new(Op.SaveProfile,Profile:draft??p),
-                ()=>{current=p.Id; draft=null; Toast("Profile saved");}),true));
+            var save=Btn("Save profile",()=>_=Send(new(Op.SaveProfile,Profile:draft??p),
+                ()=>{current=p.Id; draft=null; Toast("Profile saved");}),true);
+            save.IsEnabled=HasUnsaved;
+            actions.Children.Add(save);
+            body.Children.Add(Pair(input.Space(r:14),actions).Space(b:10));
+            var unsaved=Pair(Text("Unsaved changes. Save this profile to keep them.",13,"Amber"),
+                Link("Discard",()=>{ draft=null; Draw(); })).Space(b:12);
+            unsaved.Visibility=HasUnsaved?Visibility.Visible:Visibility.Collapsed;
+            body.Children.Add(unsaved);
+            input.TextChanged+=(_,_)=>{
+                draft=(draft??p) with { Name=input.Text };
+                unsaved.Visibility=HasUnsaved?Visibility.Visible:Visibility.Collapsed;
+                save.IsEnabled=HasUnsaved;
+            };
         }
-        body.Children.Add(Pair(input.Space(r:14),actions).Space(b:17));
+        body.Children.Add(Text("Click a preset to turn it on or off.",13,"Dim").Space(b:8));
         var presets=Wrap();
-        foreach(var x in BuiltInPresets.All)
+        var order=PresetOrder.Load();
+        int visible=morePresets?order.Length:Math.Min(5,order.Length);
+        for(int i=0;i<visible;i++)
         {
+            var x=order[i];
             var on=x.Selected(p);
-            var chip=Btn((on?"✓  ":"+  ")+x.Name,async ()=>{
+            var chip=Btn("",async ()=>{
                 var changed=await PresetChange(draft??p,x,!on);
                 if(s!=null) await Send(new(Op.Add,s.Id,new() { Sites=x.Sites,Apps=changed.Apps.Where(a=>x.Apps.Any(z=>z.Key==a.Key)).ToArray() }));
-                else {draft=changed;Draw();}
+                else if (HasUnsaved) { draft=changed; Draw(); }
+                else await Send(new(Op.SaveProfile,Profile:changed),()=>{ draft=null; Toast(on?x.Name+" is off":x.Name+" is on"); });
             }).Space(r:6,b:8);
-            chip.Padding=new(10,8,10,8);
-            if(on) {chip.Background=Brush("Selected");chip.Foreground=Brush("Accent");}
+            chip.Content=Row(Logo(PresetOrder.LogoIndex(x)).Space(r:8),Text(x.Name+(x.Name=="YouTube Shorts"?" only":""),13,"Ink",true).Space(r:8),Text(on?"On":"Off",12,on?"Ink":"Dim",true));
+            chip.Padding=new(8,6,12,6);
+            chip.ToolTip=on?x.Name+" is on":"Turn on "+x.Name;
+            if(on) {chip.Background=Brush("Selected");chip.BorderBrush=Brush("Accent");chip.Foreground=Brush("Accent");}
             chip.IsEnabled=!locked||!on;
             presets.Children.Add(chip);
         }
-        body.Children.Add(presets.Space(b:8));
-        string[] labels=[$"Desktop apps  ·  {p.Apps.Length}",$"Websites & URLs  ·  {p.Sites.Length}",$"Exceptions  ·  {p.Exceptions.Length}"];
+        body.Children.Add(presets.Space(b:4));
+        if (order.Length>5)
+            body.Children.Add(Btn(morePresets?"Hide extra presets":$"More presets ({order.Length-5})",()=>{ morePresets=!morePresets; Draw(); }).Space(b:8));
+        string[] labels=[$"Desktop apps, {p.Apps.Length}",$"Websites, {p.Sites.Length}",$"Exceptions, {p.Exceptions.Length}"];
         body.Children.Add(Columns(8,labels.Select((label,i)=>{
             var b=Btn(label,()=>{section=i;Draw();},i==section);
             return b;
@@ -76,7 +100,7 @@ public partial class MainWindow
                 var icon=badge==null?(FrameworkElement)Glyph("\uECAA",21,"Accent"):new Image{Source=badge,Width=22,Height=22};
                 var text=Text(a.Path??"All matching installations",12,"Dim").Space(t:3);
                 text.TextTrimming=TextTrimming.CharacterEllipsis; text.TextWrapping=TextWrapping.NoWrap; text.ToolTip=a.Path;
-                var detail=Pair(Stack(Text(a.Name,14,"Ink",true),text),Tag(a.Hash!=null?"PE + SHA-256":"Name / PE"));
+                var detail=Pair(Stack(Text(a.Name,14,"Ink",true),text),Tag(a.Hash!=null?"This file":"Any copy"));
                 var line=new DockPanel();
                 line.Children.Add(icon.Space(r:13)); line.Children.Add(detail);
                 panel.Children.Add(RuleRow(line,locked,()=>{ draft=(draft??p) with { Apps=p.Apps.Except([a]).ToArray() }; Draw(); }));
@@ -87,7 +111,7 @@ public partial class MainWindow
             bool exceptions=section==2;
             if(exceptions)
             {
-                var study=Toggle("Strict study mode · Allow only these sites",p.Study).Space(b:13);
+                var study=Toggle("Strict study mode: allow only these sites",p.Study).Space(b:13);
                 study.IsEnabled=!locked;
                 study.Click+=(_,_)=>{draft=(draft??p) with { Study=study.IsChecked==true }; Draw();};
                 panel.Children.Add(study);
@@ -97,7 +121,7 @@ public partial class MainWindow
             {
                 var field=Field("",512);
                 var suggest=Link("",()=>{}); suggest.Visibility=Visibility.Collapsed;
-                field.ToolTip="Example: youtube.com/shorts";
+                field.ToolTip=exceptions?"Example: reddit.com/r/matlab":"Example: youtube.com/shorts";
                 async void Add(string raw)
                 {
                     try
@@ -119,10 +143,14 @@ public partial class MainWindow
                 field.KeyDown+=(_,e)=>{ if (e.Key==System.Windows.Input.Key.Enter) Add(field.Text); };
                 suggest.Click+=(_,_)=>Add(DomainNormalizer.Suggest(field.Text)!);
                 panel.Children.Add(Label("Domain or URL path"));
-                panel.Children.Add(Pair(field.Space(r:10),Btn(exceptions?"+ Add exception":"+ Add website",()=>Add(field.Text),true)).Space(b:9));
+                panel.Children.Add(Pair(Hint(field,exceptions?"reddit.com/r/matlab":"youtube.com").Space(r:10),Btn(exceptions?"+ Add exception":"+ Add website",()=>Add(field.Text),true)).Space(b:9));
                 panel.Children.Add(suggest);
             }
-            foreach(string url in exceptions?p.Exceptions:p.Sites)
+            var urls=exceptions?p.Exceptions:p.Sites;
+            if (urls.Length==0) panel.Children.Add(Text(exceptions
+                ?"No exceptions yet. Add a path such as reddit.com/r/matlab if you need one site to stay open."
+                :"No websites selected. Add a domain such as youtube.com.",14,"Dim").Space(t:16));
+            foreach(string url in urls)
             {
                 var tag=Tag(url.Contains('/')?"Path only":"Full domain",url.Contains('/')?"Green":"Accent");
                 panel.Children.Add(RuleRow(Pair(Row(Glyph("\uE774",15,"Dim").Space(r:12),Text(url)),tag),locked,()=>{

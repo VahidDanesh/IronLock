@@ -72,7 +72,8 @@ internal sealed class StateRepository : IDisposable
     public State LoadForEnforcement()
     {
         var state = Load<State>("state");
-        if (Load<int>("presetVersion") >= 1) return state;
+        int version = Load<int>("presetVersion");
+        if (version >= 3) return state;
 
         // A running lock owns its snapshot, including any pass or additions.
         // Upgrade only saved profiles. Writing the marker last makes retries safe
@@ -81,13 +82,15 @@ internal sealed class StateRepository : IDisposable
         for (int i = 0; i < state.Profiles.Count; i++)
         {
             var profile = state.Profiles[i];
-            var updated = BuiltInPresets.UpgradeWhatsApp(profile);
+            var updated = profile;
+            if (version < 1) updated = BuiltInPresets.UpgradeWhatsApp(updated);
+            if (version < 3) updated = BuiltInPresets.UpgradeDefaultPresets(updated);
             if (ReferenceEquals(profile, updated)) continue;
             state.Profiles[i] = updated;
             changed = true;
         }
         if (changed) Save("state", state);
-        Save("presetVersion", 1);
+        Save("presetVersion", 3);
         return state;
     }
 

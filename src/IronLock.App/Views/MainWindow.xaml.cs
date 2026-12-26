@@ -24,14 +24,19 @@ public partial class MainWindow : Window
     private TextBlock? allowance;
     private readonly DashboardViewModel dashboard = new();
     private readonly Dictionary<Guid,TextBlock> times = [];
+    private readonly Dictionary<Guid,BudgetMeter> budgetMeters = [];
     private readonly Dictionary<Guid,AllowanceHudWindow> huds = [];
     private BlockProfile? draft;
     private int section;
+    private bool morePresets;
     private const int TimerPage=4, UsagePage=5, SettingsPage=6;
     private bool PersonalPage => page is TimerPage or UsagePage;
     private readonly string[] titles = ["Dashboard","Profiles","Schedule","Analytics","Timer","Usage","Settings"];
     private readonly string[] icons = ["\uE80F","\uE8B7","\uE787","\uE9D2","\uE916","\uE9F9","\uE713"];
     private BlockProfile Selected => state.Profiles.Find(x=>x.Id==current) ?? state.Profiles[0];
+    private bool HasUnsaved => draft!=null && (draft.Id!=Selected.Id || !draft.Equals(Selected));
+    private bool ConfirmDiscard() => !HasUnsaved || Confirm("Discard unsaved changes?",
+        "This profile has edits that are not saved yet.","Discard");
     private LockSession? Active => state.Sessions.Find(x=>x.Id==selectedSession && x.Profile.Id==Selected.Id)
         ?? state.Sessions.Find(x=>x.Profile.Id==Selected.Id);
 
@@ -151,7 +156,10 @@ public partial class MainWindow : Window
         foreach(var key in huds.Keys.Where(k=>!state.Sessions.Any(x=>x.Id==k && x.ActivePass)).ToArray())
         { huds[key].Close(); huds.Remove(key); }
         foreach(var b in state.Budgets)
-            if (times.TryGetValue(b.Id,out var t)) t.Text=Clock(b.Minutes*60-b.Used)+" left";
+        {
+            if (times.TryGetValue(b.Id,out var t)) t.Text=Clock(Math.Max(0,b.Minutes*60-b.Used))+" left";
+            if (budgetMeters.TryGetValue(b.Id,out var meter)) meter.Update(b.Used,b.Minutes);
+        }
     }
 
     private async Task<bool> Send(Request r,Action? onSuccess=null)
@@ -175,39 +183,38 @@ public partial class MainWindow : Window
     private void Navigate(int index)
     {
         page=index;
-        draft=null;
-        section=0;
+        if (index!=1) section=0;
         Scroller.ScrollToTop();
         Draw();
     }
 
     private void Draw()
     {
-        ring=null; allowance=null; times.Clear();
+        if (PresetReorder.Dragging) return;
+        ring=null; allowance=null; times.Clear(); budgetMeters.Clear();
         Nav.Children.Clear();
-        Nav.Children.Add(Text("WORKSPACE",11,"Muted",true).Space(12,b:13));
         Body.IsEnabled=HeaderAction.IsEnabled=online || PersonalPage;
-        foreach(int i in new[]{0,TimerPage,1,2,UsagePage,3,SettingsPage})
+        foreach(int i in new[]{0,1,2,TimerPage,3,UsagePage,SettingsPage})
         {
             int index=i;
             var b=Btn("",()=>Navigate(index)).Space(b:6);
-            var color=i==page?"Accent":"Dim";
-            b.Content=Row(Glyph(icons[i],17,color).Space(r:14),Text(titles[i],14,color,true));
+            var color=i==page?"Ink":"Dim";
+            b.Content=Row(Glyph(icons[i],15,color).Space(r:10),Text(titles[i],13,color));
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
-            b.Padding=new(14,12,14,12);
+            b.Padding=new(10,7,10,7);
             b.Background=i==page?Brush("Selected"):Brushes.Transparent;
-            b.BorderBrush=i==page?Brush("Line"):Brushes.Transparent;
-            if(i==SettingsPage) Nav.Children.Add(Line().Space(10,15,10,21));
+            b.BorderBrush=Brushes.Transparent;
+            if(i==SettingsPage) Nav.Children.Add(Line().Space(8,10,8,12));
             Nav.Children.Add(b);
         }
         Heading.Text=titles[page];
         Subtitle.Text=page switch
         {
-            0=>DateTime.Now.ToString("dddd, MMMM d",System.Globalization.CultureInfo.InvariantCulture),
-            1=>"Group desktop apps and websites for different kinds of work.",
-            2=>"Set recurring focus hours and daily limits.",
+            0=>"Choose what to block, then start a lock.",
+            1=>"Add the apps and websites this profile should block.",
+            2=>"Lock a profile on a timetable, or cap how long its apps can stay open.",
             3=>"Your focus history, stored only on this computer.",
-            TimerPage=>"Stop Focus to start a break. Start Focus again to end the break.",
+            TimerPage=>"Start Focus when you begin. Stop Focus to start a break.",
             UsagePage=>"Optional local totals. Recording stays off until you turn it on.",
             _=>"Personalize IronLock and review how protection works."
         };
@@ -228,10 +235,9 @@ public partial class MainWindow : Window
         if (File.Exists(path)) return;
         var start=Btn("Choose what to block",()=>Navigate(1),true);
         var w=Dialog("Welcome to IronLock",Stack(
-            Text("IronLock stays on this computer. It does not create an account, send telemetry, or upload anything.",14,"Dim").Space(b:12),
-            Text("A lock can close matching apps without saving. Website rules change this PC's hosts file and browser policies while a lock is active.",14,"Dim").Space(b:12),
-            Text("The Focus profile starts empty. Add the apps and sites you want to block, then start with a short Standard lock.",14,"Dim").Space(b:12),
-            Text("Usage totals are optional and stay off until you turn them on in Usage or Settings.",14,"Dim").Space(b:18),
+            Text("IronLock stays on this computer. No account. Nothing is uploaded.",14,"Dim").Space(b:12),
+            Text("Focus, Gaming, and Strict Study start with the social media presets on. You can turn any of them off.",14,"Dim").Space(b:12),
+            Text("Save your work first. A lock can close matching apps.",14,"Dim").Space(b:18),
             start),520);
         start.Click+=(_,_)=>w.Close();
         w.ShowDialog();
@@ -247,19 +253,29 @@ public partial class MainWindow : Window
 
     private ComboBox ProfilePicker()
     {
-        var picker=Choice(state.Profiles.Select(p=>p.Name+(state.Sessions.Any(s=>s.Profile.Id==p.Id)?"   ·   Locked":"")),state.Profiles.IndexOf(Selected));
+        var picker=Choice(state.Profiles.Select(p=>p.Name+(state.Sessions.Any(s=>s.Profile.Id==p.Id)?" (locked)":"")),state.Profiles.IndexOf(Selected));
         picker.MinWidth=220;
         picker.MaxWidth=320;
+        bool picking=false;
         picker.SelectionChanged+=(_,_)=>{
-            if (picker.SelectedIndex<0 || picker.SelectedIndex>=state.Profiles.Count) return;
-            current=state.Profiles[picker.SelectedIndex].Id;
+            if (picking || picker.SelectedIndex<0 || picker.SelectedIndex>=state.Profiles.Count) return;
+            var next=state.Profiles[picker.SelectedIndex];
+            if (next.Id==current) return;
+            if (!ConfirmDiscard())
+            {
+                picking=true;
+                picker.SelectedIndex=state.Profiles.FindIndex(p=>p.Id==current);
+                picking=false;
+                return;
+            }
+            current=next.Id;
             draft=null;
             Draw();
         };
         return picker;
     }
 
-    private static string PassText(LockSession s)=>s.ActivePass?"Active  ·  "+Clock(s.PassLeft):
+    private static string PassText(LockSession s)=>s.ActivePass?"Active, "+Clock(s.PassLeft):
         s.Cooldown>0?"Ready in "+Clock(s.Cooldown):s.Bank>0?ShortTime(s.Bank)+" available":s.Pass.Minutes==0?"No pass":"Exhausted";
 
     private FrameworkElement Dashboard()
@@ -268,11 +284,15 @@ public partial class MainWindow : Window
         var s=Active;
         var p=s?.Profile??Selected;
         var body=Stack();
+        if (HasUnsaved)
+            body.Children.Add(Surface(Pair(Stack(H("Unsaved profile changes"),
+                Text("Save them on Profiles before you rely on this lock.",13,"Dim").Space(t:6)),
+                Btn("Review changes",()=>Navigate(1),true)),16).Space(b:16));
         if (p.Empty && s==null)
             body.Children.Add(Surface(Pair(Stack(H("Nothing blocked yet"),
                 Text("Add the apps and websites you want to lock, then start a short Standard session.",13,"Dim").Space(t:6)),
                 Btn("Set up Focus",()=>Navigate(1),true)),16).Space(b:16));
-        var left=Stack(Pair(H("Lock timer"),Tag(s?.Tier.ToString()??"Standby",s!=null?"Amber":"Accent")));
+        var left=Stack(H("Lock timer"));
         ring=new(s,s?.Remaining??0);
         left.Children.Add(Center(ring).Space(t:2,b:4));
         if (s==null)
@@ -289,11 +309,12 @@ public partial class MainWindow : Window
                 options.Add(m*60,b);
             }
             left.Children.Add(Columns(7,options.Values.ToArray()).Space(b:12));
-            var engage=Btn("Engage lock",()=>{
+            var engage=Btn("Start lock",()=>{
+                if (HasUnsaved) { Toast("Save this profile before you start a lock."); Navigate(1); return; }
                 if (p.Empty) { Toast("Add at least one app or website in Profiles first."); Navigate(1); return; }
                 StartDialog(p);
             },true,"\uE72E");
-            duration.ValidateAndPreview(engage,hint,"Minutes or h:mm:ss",seconds=>
+            duration.ValidateAndPreview(engage,hint,"Minutes, or 1:00:00",seconds=>
             {
                 durationText=duration.Text;
                 ring?.Update(seconds,seconds);
@@ -301,8 +322,8 @@ public partial class MainWindow : Window
                 {
                     bool selected=seconds==time;
                     b.Background=Brush(selected?"Selected":"Hover");
-                    b.Foreground=Brush(selected?"Accent":"Ink");
-                    b.BorderBrush=Brush(selected?"Accent":"Line");
+                    b.Foreground=Brush(selected?"Ink":"Dim");
+                    b.BorderBrush=Brush(selected?"Ink":"Line");
                 }
             });
             engage.Height=45;
@@ -314,34 +335,67 @@ public partial class MainWindow : Window
             left.Children.Add(Columns(7,Btn("+15 min",()=>_=Send(new(Op.Extend,s.Id,Minutes:15))),
                 Btn("+30 min",()=>_=Send(new(Op.Extend,s.Id,Minutes:30))),Btn("More",()=>Manage(s))).Space(b:12));
             allowance=Text(PassText(s),13,"Dim");
-            var pass=Btn(s.ActivePass?"Re-lock now":"Use pass",()=>{
+            var pass=Btn(s.ActivePass?"Re-lock now":"Take a break",()=>{
                 if(s.ActivePass) _=Send(new(Op.Relock,s.Id)); else PassDialog(s);
             },true);
             pass.IsEnabled=s.ActivePass || LockTimerStateMachine.CanUse(s);
-            left.Children.Add(Pair(Stack(Text("Usage allowance",14,"Ink",true),allowance),pass));
+            left.Children.Add(Pair(Stack(Text("Short break",14,"Ink",true),allowance),pass));
         }
 
-        var right=Stack(Pair(H("Quick presets"),Link("Edit profile  ›",()=>Navigate(1))).Space(b:9));
-        for(int i=0;i<BuiltInPresets.All.Length;i++)
+        var right=Stack(Pair(H("Quick presets"),Link("Edit profile",()=>Navigate(1))).Space(b:9));
+        var order=PresetOrder.Load();
+        int visible=morePresets?order.Length:Math.Min(5,order.Length);
+        var presetList=new StackPanel();
+        var presetRows=new List<Border>();
+        var presetToggles=new List<CheckBox>();
+        for(int i=0;i<visible;i++)
         {
-            var preset=BuiltInPresets.All[i];
-            var enabled=preset.Selected(p);
-            var toggle=Toggle("",enabled);
+            var preset=order[i];
+            var source=draft!=null && draft.Id==Selected.Id ? draft : p;
+            var enabled=preset.Selected(source);
+            var toggle=Toggle(enabled?"On":"Off",enabled);
             toggle.IsEnabled=!(s!=null && enabled);
-            toggle.ToolTip=preset.Name;
+            toggle.ToolTip=enabled?preset.Name+" is blocked":"Turn on to block "+preset.Name;
             toggle.Click+=async (_,_)=>{
                 toggle.IsEnabled=false;
-                var added=await PresetChange(p,preset, !enabled);
-                if (!await Send(s==null?new(Op.SaveProfile,Profile:added):new(Op.Add,s.Id,
-                    new() { Apps=added.Apps.Where(x=>preset.Apps.Any(a=>a.Key==x.Key)).ToArray(),Sites=preset.Sites }))) Draw();
+                var added=await PresetChange(source,preset, !enabled);
+                if (s!=null)
+                {
+                    if (!await Send(new(Op.Add,s.Id,
+                        new() { Apps=added.Apps.Where(x=>preset.Apps.Any(a=>a.Key==x.Key)).ToArray(),Sites=preset.Sites }))) Draw();
+                    return;
+                }
+                if (HasUnsaved) { draft=added; Draw(); return; }
+                if (!await Send(new(Op.SaveProfile,Profile:added),()=>draft=null)) Draw();
             };
-            var caption=i==2?"Path only · Keeps videos open":i==1?"Apps, domains & short links":"Desktop & web";
-            var item=Row(Logo(i).Space(r:12),Stack(Text(preset.Name+(i==2?" only":""),14,"Ink",true),Text(caption,12,"Dim").Space(t:3)));
-            right.Children.Add(Pair(item,toggle).Space(t:16,b:16));
-            if (i<4) right.Children.Add(Line());
+            var grip=new Border {
+                Width=32, Height=40, Background=Brushes.Transparent, Cursor=Cursors.SizeAll,
+                ToolTip="Drag to reorder", VerticalAlignment=VerticalAlignment.Center,
+                Child=Glyph("\uE784",16,"Dim")
+            };
+            var caption=preset.Name=="YouTube Shorts"?"Shorts path only, videos stay open":
+                preset.Name=="X / Twitter"?"App, site, and short links":"App and website";
+            var item=Row(grip.Space(r:8),Logo(PresetOrder.LogoIndex(preset)).Space(r:12),
+                Stack(Text(preset.Name+(preset.Name=="YouTube Shorts"?" only":""),15,"Ink",true),Text(caption,13,"Dim").Space(t:3)));
+            var row=new Border {
+                Child=Pair(item,toggle), Tag=preset.Name, Padding=new(6,8,6,8),
+                Background=Brushes.Transparent, Cursor=Cursors.SizeAll
+            };
+            presetRows.Add(row);
+            presetToggles.Add(toggle);
+            presetList.Children.Add(row);
+        }
+        PresetReorder.Attach(presetList,presetRows,presetToggles,names=>
+            PresetOrder.SaveVisible(order,names,visible));
+        right.Children.Add(presetList);
+        if (order.Length>5)
+        {
+            right.Children.Add(Line());
+            right.Children.Add(Btn(morePresets?"Hide extra presets":$"More presets ({order.Length-5})",()=>{ morePresets=!morePresets; Draw(); }).Space(t:8));
         }
         right.Children.Add(Line());
-        right.Children.Add(Pair(Text($"{p.Apps.Length} apps   ·   {p.Sites.Length} sites & paths",13,"Dim"),Link("+ Add rules",()=>Navigate(1))).Space(t:12));
+        var rules=draft!=null && draft.Id==Selected.Id ? draft : p;
+        right.Children.Add(Pair(Text($"{rules.Apps.Length} apps, {rules.Sites.Length} sites",13,"Dim"),Link("Add rules",()=>Navigate(1))).Space(t:12));
         body.Children.Add(Columns(18,Surface(left),Surface(right)));
         foreach(var other in state.Sessions.Where(x=>x.Id!=s?.Id))
         {
@@ -349,24 +403,23 @@ public partial class MainWindow : Window
             body.Children.Add(Surface(Pair(Row(Text(other.Profile.Name,15,"Ink",true).Space(r:15),times[other.Id]),
                 Link("View lock",()=>{ current=other.Profile.Id; selectedSession=other.Id; Draw(); })),14).Space(t:10));
         }
-        body.Children.Add(Pair(H("Today"),Link("View analytics  ›",()=>Navigate(3))).Space(t:20,b:12));
+        body.Children.Add(Pair(H("Today"),Link("View analytics",()=>Navigate(3))).Space(t:20,b:12));
         TextBlock Counter(string binding)
         {
             var text=Text("",22,"Ink",true);
             text.SetBinding(TextBlock.TextProperty,binding);
             return text;
         }
-        body.Children.Add(Columns(14,Metric("\uE916","Lock time",Counter(nameof(dashboard.FocusTime)),"Accent"),
-            Metric("\uEA18","Distractions blocked",Counter(nameof(dashboard.Attempts)),"Green"),
-            Metric("\uE945","Focus streak",Counter(nameof(dashboard.Streak)),"Amber")));
+        body.Children.Add(Surface(Columns(18,
+            Stack(Text("Lock time",13,"Dim").Space(b:4),Counter(nameof(dashboard.FocusTime))),
+            Stack(Text("Distractions blocked",13,"Dim").Space(b:4),Counter(nameof(dashboard.Attempts))),
+            Stack(Text("Focus streak",13,"Dim").Space(b:4),Counter(nameof(dashboard.Streak)))),16));
         return body;
     }
 
     private static Border Metric(string glyph,string title,TextBlock value,string color)
     {
-        var badge=Surface(Glyph(glyph,19,color),11,"Hover",13);
-        badge.VerticalAlignment=VerticalAlignment.Center;
-        return Surface(Row(badge.Space(r:13),Stack(Text(title,12,"Dim").Space(b:2),value)),17);
+        return Surface(Stack(Text(title,13,"Dim").Space(b:4),value),16);
     }
 
 }

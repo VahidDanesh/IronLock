@@ -20,6 +20,7 @@ internal sealed class ProductivityLine : FrameworkElement
 
     public static string Percent(double? value) =>
         value.HasValue ? value.Value.ToString("0.#",CultureInfo.InvariantCulture)+"%" : "—";
+    public static string Rate(double? value) => value.HasValue ? Percent(value) : "No overlap yet";
 
     public static string LockTime(long? ms) => ms.HasValue ? TimerView.Time(ms.Value) : "—";
 
