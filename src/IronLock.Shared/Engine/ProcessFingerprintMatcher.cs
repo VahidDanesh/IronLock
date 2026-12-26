@@ -54,7 +54,7 @@ public static class ProcessFingerprintMatcher
     private static bool SamePath(string? x, string? y)
     {
         if (x == null || y == null || !Path.IsPathFullyQualified(x) || !Path.IsPathFullyQualified(y)) return false;
-        try { return Same(Path.GetFullPath(x),Path.GetFullPath(y)); }
+        try { return Same(Path.GetFullPath(x), Path.GetFullPath(y)); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return false; }
     }
     public static bool Matches(AppRule rule, AppRule actual) => Safe(actual) && Safe(rule) &&

@@ -25,7 +25,7 @@ You can also run `.\scripts\Install-IronLock.ps1`. It downloads the latest insta
 1. Open **Profiles**. **Focus**, **Gaming & Entertainment**, and **Strict Study Allowlist** start with the social media presets on. **Shopping** is available and starts off.
 2. Turn a preset off, or add more apps and websites, if you want a different set. Turn **Shopping** on to block main shopping sites and apps.
 3. Save your work. A lock can close matching apps without asking.
-4. On the dashboard, choose a short time and click **Start lock**. In the confirmation window, tap a length and keep **Standard** selected.
+4. On the dashboard, choose a short time and click **Start lock**. In the confirmation window, tap a length and keep **Standard** selected. **More options** can end the lock at a clock time such as 3:18 PM, allow an emergency unlock, or allow short breaks.
 5. Standard locks can be ended after a confirmation. Heavy and Frozen are stricter.
 
 Full protection changes this PC’s hosts file and browser policies while a lock is active. Use that mode on a personal computer. This-account protection closes blocked tabs while the tray is running.
@@ -34,7 +34,7 @@ Full protection changes this PC’s hosts file and browser policies while a lock
 
 - **Profiles** holds the apps and websites a lock should block. The first five social presets stay visible. Drag a preset to reorder it. The rest, including **Shopping**, are under **More presets**.
 - **Timer** tracks Focus and Break sessions that you start.
-- **Schedule** can lock a profile on a weekly timetable. A daily cap counts time while that profile’s apps or websites are in front. The remaining-time bar shows how much of that cap is left. Social apps that are on in the profile count toward the cap. At the limit, the profile locks until midnight.
+- **Schedule** can lock a profile on a weekly timetable. Times show like 9:00 AM. A daily cap counts time while that profile’s apps or websites are in front. Tap a length, or type minutes per day. The remaining-time bar shows how much of that cap is left. Social apps that are on in the profile count toward the cap. At the limit, the profile locks until midnight.
 - **Usage** is optional and off by default. If you turn it on, IronLock stores only app names and website domains on this computer.
 - **Settings** can switch **Classic**, **Classic light**, **Dark**, **Light**, **Ocean**, or **Custom**. Custom lets you pick a dark or light base and an accent color. Settings can also check GitHub for a newer IronLock release when you click **Check for updates**. The installer hash is verified before Setup starts. Full protection updates ask for administrator approval and stay on the machine install. This-account updates do not.
 - Leave the tray running for tab checks, reminders, daily caps, and the countdown.

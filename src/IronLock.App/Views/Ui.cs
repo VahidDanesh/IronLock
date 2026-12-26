@@ -6,27 +6,35 @@ using System.Windows.Controls.Primitives;
 
 namespace IronLock.App;
 
+// Shared WPF builders for IronLock pages. Keep names short because every view uses them.
+// ClockLabel is a wall-clock time such as 3:18 PM. Clock is a remaining countdown such as 00:04:12.
 internal static class Ui
 {
+    public static bool CompactWindow(DependencyObject? element)
+    {
+        var window = element == null ? Application.Current?.MainWindow : Window.GetWindow(element) ?? Application.Current?.MainWindow;
+        return window is MainWindow main && main.CompactLayout;
+    }
+
     public static Brush Brush(string key) => key.StartsWith("#") ?
         (Brush)new BrushConverter().ConvertFromString(key)! : (Brush)Application.Current.FindResource(key);
 
-    public static T Space<T>(this T item,double l=0,double t=0,double r=0,double b=0) where T: FrameworkElement
-    { item.Margin = new(l,t,r,b); return item; }
+    public static T Space<T>(this T item, double l = 0, double t = 0, double r = 0, double b = 0) where T : FrameworkElement
+    { item.Margin = new(l, t, r, b); return item; }
 
-    public static TextBlock Text(string s, double size=14, string color="Ink", bool bold=false) =>
-        new() { Text=s,FontSize=size,Foreground=Brush(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal };
+    public static TextBlock Text(string s, double size = 14, string color = "Ink", bool bold = false) =>
+        new() { Text = s, FontSize = size, Foreground = Brush(color), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
 
-    public static TextBlock Glyph(string glyph, double size=16, string color="Dim")
+    public static TextBlock Glyph(string glyph, double size = 16, string color = "Dim")
     {
-        var t = Text(glyph,size,color);
+        var t = Text(glyph, size, color);
         t.FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets");
         t.TextWrapping = TextWrapping.NoWrap;
         return t;
     }
 
-    public static TextBlock Label(string title) => Text(title,13,"Dim",true).Space(b:7);
-    public static TextBlock H(string title) => Text(title,15,"Ink",true);
+    public static TextBlock Label(string title) => Text(title, 13, "Dim", true).Space(b: 7);
+    public static TextBlock H(string title) => Text(title, 15, "Ink", true);
     public static StackPanel Stack(params UIElement[] children)
     {
         var panel = new StackPanel();
@@ -44,88 +52,124 @@ internal static class Ui
         return wrap;
     }
 
-    public static DockPanel Pair(UIElement main,UIElement right)
+    public static DockPanel Pair(UIElement main, UIElement right)
     {
         DockPanel dock = new();
-        DockPanel.SetDock(right,Dock.Right);
+        DockPanel.SetDock(right, Dock.Right);
         dock.Children.Add(right);
         dock.Children.Add(main);
         return dock;
     }
 
-    public static Grid Columns(double gap,params UIElement[] children)
+    public static Grid Columns(double gap, params UIElement[] children)
     {
         var grid = new Grid();
-        for (int i=0;i<children.Length;i++)
+        for (int i = 0; i < children.Length; i++)
         {
-            if (i>0) grid.ColumnDefinitions.Add(new(){Width=new(gap)});
+            if (i > 0) grid.ColumnDefinitions.Add(new() { Width = new(gap) });
             grid.ColumnDefinitions.Add(new());
-            Grid.SetColumn(children[i],i*2);
+            Grid.SetColumn(children[i], i * 2);
             grid.Children.Add(children[i]);
         }
         return grid;
     }
 
-    public static Border Surface(UIElement child, double padding=16, string bg="Card", double radius=10) =>
-        new() { Child=child, Background=Brush(bg), BorderBrush=Brush("Line"),BorderThickness=new(1),
-            Padding=new(padding), CornerRadius=new(radius) };
-    public static Border Line() => new() { Height=1, Background=Brush("Line") };
-    public static Border Tag(string text,string color="Accent") =>
-        new() { Child=Text(text,12,color,true), CornerRadius=new(6),Padding=new(8,3,8,3),
-            Background=Brush(color=="Accent"?"Selected":"Hover"), VerticalAlignment=VerticalAlignment.Center,
-            HorizontalAlignment=HorizontalAlignment.Left };
-
-    public static Button Btn(string label,Action? action=null,bool primary=false,string? icon=null)
+    public static Border Surface(UIElement child, double padding = 12, string bg = "Card", double radius = 10) =>
+        new()
+        {
+            Child = child,
+            Background = Brush(bg),
+            BorderBrush = Brush("Line"),
+            BorderThickness = new(1),
+            Padding = new(padding),
+            CornerRadius = new(radius)
+        };
+    public static FrameworkElement Pager(int page, int pages, Action<int> go)
     {
-        var button = new Button { Content=icon==null ? label : Row(Glyph(icon,15,primary?"OnPrimary":"Ink").Space(r:9),
-            Text(label,14,primary?"OnPrimary":"Ink",true)), VerticalAlignment=VerticalAlignment.Center };
-        if (primary) { button.Background=Brush("Primary"); button.Foreground=Brush("OnPrimary"); button.BorderBrush=Brush("Primary"); }
-        if (action!=null) button.Click += (_,_) => action();
+        if (pages <= 1) return new Border { Height = 0, Visibility = Visibility.Collapsed };
+        var back = Btn("Previous", () => go(page - 1));
+        var next = Btn("Next", () => go(page + 1));
+        back.IsEnabled = page > 0;
+        next.IsEnabled = page < pages - 1;
+        back.Padding = next.Padding = new(10, 4, 10, 4);
+        return Center(Row(back, Text($"{page + 1} / {pages}", 13, "Dim", true).Space(l: 10, r: 10), next));
+    }
+    public static Border Line() => new() { Height = 1, Background = Brush("Line") };
+    public static Border Tag(string text, string color = "Accent") =>
+        new()
+        {
+            Child = Text(text, 12, color, true),
+            CornerRadius = new(6),
+            Padding = new(8, 3, 8, 3),
+            Background = Brush(color == "Accent" ? "Selected" : "Hover"),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+
+    public static Button Btn(string label, Action? action = null, bool primary = false, string? icon = null)
+    {
+        var button = new Button
+        {
+            Content = icon == null ? label : Row(Glyph(icon, 15, primary ? "OnPrimary" : "Ink").Space(r: 9),
+            Text(label, 14, primary ? "OnPrimary" : "Ink", true)),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (primary) { button.Background = Brush("Primary"); button.Foreground = Brush("OnPrimary"); button.BorderBrush = Brush("Primary"); }
+        if (action != null) button.Click += (_, _) => action();
         return button;
     }
 
     public static Button Link(string label, Action action)
     {
-        var b = Btn(label,action);
-        b.Padding=new(6,4,6,4);
+        var b = Btn(label, action);
+        b.Padding = new(6, 4, 6, 4);
         b.Foreground = Brush("Accent");
         b.Background = b.BorderBrush = Brushes.Transparent;
         return b;
     }
-    public static CheckBox Toggle(string title,bool value) =>
-        new() { Content=title, IsChecked=value, VerticalAlignment=VerticalAlignment.Center };
-    public static ComboBox Choice(IEnumerable<string> values,int selected=0)
+    public static CheckBox Toggle(string title, bool value) =>
+        new() { Content = title, IsChecked = value, VerticalAlignment = VerticalAlignment.Center };
+    public static ComboBox Choice(IEnumerable<string> values, int selected = 0)
     {
-        var b = new ComboBox { ItemsSource=values.ToArray() };
-        b.SelectedIndex=selected;
+        var b = new ComboBox { ItemsSource = values.ToArray() };
+        b.SelectedIndex = selected;
         return b;
     }
-    public static TextBox Field(string value="",int max=128) => new() { Text=value, MaxLength=max };
-    public static Grid Hint(TextBox field,string hint)
+    public static TextBox Field(string value = "", int max = 128) => new() { Text = value, MaxLength = max };
+    public static Grid Hint(TextBox field, string hint)
     {
-        var box=new Grid();
+        var box = new Grid();
         box.Children.Add(field);
-        var placeholder=Text(hint,13,"Muted").Space(l:10);
-        placeholder.IsHitTestVisible=false;
-        placeholder.VerticalAlignment=VerticalAlignment.Center;
+        var placeholder = Text(hint, 13, "Muted").Space(l: 10);
+        placeholder.IsHitTestVisible = false;
+        placeholder.VerticalAlignment = VerticalAlignment.Center;
         box.Children.Add(placeholder);
-        void Sync()=>placeholder.Visibility=field.Text.Length==0?Visibility.Visible:Visibility.Hidden;
-        field.TextChanged+=(_,_)=>Sync();
+        void Sync() => placeholder.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        field.TextChanged += (_, _) => Sync();
         Sync();
         return box;
     }
-    public static string Clock(int total) => $"{total/3600:D2}:{total%3600/60:D2}:{total%60:D2}";
-    public static string ShortTime(int s) => s>=3600 ? $"{s/3600}h {s/60%60}m" : $"{s/60}m";
-    public static T Center<T>(T element) where T:FrameworkElement { element.HorizontalAlignment=HorizontalAlignment.Center; return element; }
+    public static string Clock(int total) => $"{total / 3600:D2}:{total % 3600 / 60:D2}:{total % 60:D2}";
+    // Wall-clock labels stay easy to read without repeating the words "am/pm" in helper text.
+    public static string ClockLabel(DateTime value) => value.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+    public static string ClockLabel(int minuteOfDay) => ClockLabel(DateTime.Today.AddMinutes(minuteOfDay));
+    public static string ShortTime(int s) => s >= 3600 ? $"{s / 3600}h {s / 60 % 60}m" : $"{s / 60}m";
+    public static T Center<T>(T element) where T : FrameworkElement { element.HorizontalAlignment = HorizontalAlignment.Center; return element; }
 
-    public static Border Logo(int preset)
+    public static Border Logo(int preset, double size = 32)
     {
-        var mark = new Canvas { Width=24, Height=24 };
-        void Add(string data, Brush fill, Brush? stroke=null, double thickness=0)
+        var mark = new Canvas { Width = 24, Height = 24 };
+        void Add(string data, Brush fill, Brush? stroke = null, double thickness = 0)
         {
-            mark.Children.Add(new System.Windows.Shapes.Path {
-                Data=Geometry.Parse(data), Fill=fill, Stroke=stroke, StrokeThickness=thickness,
-                StrokeLineJoin=PenLineJoin.Round, StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round
+            mark.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(data),
+                Fill = fill,
+                Stroke = stroke,
+                StrokeThickness = thickness,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
             });
         }
         Brush background;
@@ -133,95 +177,116 @@ internal static class Ui
         switch (preset)
         {
             case 0:
-                background=Brush("#2AABEE"); radius=18;
+                background = Brush("#2AABEE"); radius = 18;
                 Add("M3.2,11.4 L20.6,4.2 17.4,20.2 12.2,16.4 9.4,19.1 9.6,14.8 17.6,7.6 8.1,13.3 Z", Brushes.White);
                 break;
             case 1:
-                background=Brush("#111318"); radius=11;
+                background = Brush("#111318"); radius = 11;
                 Add("M6.1,5.1 L17.9,18.9 M17.9,5.1 L6.1,18.9",
                     Brushes.Transparent, Brushes.White, 2.7);
                 break;
             case 2:
-                background=Brush("#FF0033"); radius=11;
-                mark.Children.Add(new System.Windows.Shapes.Rectangle {
-                    Width=18, Height=13, RadiusX=3.2, RadiusY=3.2, Fill=Brushes.White
+                background = Brush("#FF0033"); radius = 11;
+                mark.Children.Add(new System.Windows.Shapes.Rectangle
+                {
+                    Width = 18,
+                    Height = 13,
+                    RadiusX = 3.2,
+                    RadiusY = 3.2,
+                    Fill = Brushes.White
                 });
                 Canvas.SetLeft(mark.Children[^1], 3);
                 Canvas.SetTop(mark.Children[^1], 5.5);
                 Add("M10,8.4 L16.2,12 10,15.6 Z", Brush("#FF0033"));
                 break;
             case 3:
-                background=Brush("#25D366"); radius=18;
+                background = Brush("#25D366"); radius = 18;
                 Add("M12,3.1 C7.2,3.1 3.3,6.7 3.3,11.2 C3.3,13 3.9,14.6 4.9,16 L3.8,20.4 L8.3,19.1 C9.4,19.6 10.7,19.9 12,19.9 C16.8,19.9 20.7,16.3 20.7,11.5 C20.7,6.7 16.8,3.1 12,3.1 Z", Brushes.White);
                 Add("M15.7,13.5 C15.5,13.4 14.3,12.8 14.1,12.7 C13.9,12.6 13.7,12.6 13.5,12.9 C13.3,13.2 12.8,13.7 12.7,13.9 C12.5,14.1 12.4,14.1 12.1,14 C11.8,13.8 11,13.6 10.1,12.8 C9.4,12.1 8.9,11.3 8.8,11.1 C8.6,10.8 8.8,10.7 8.9,10.6 C9,10.5 9.2,10.3 9.3,10.1 C9.4,10 9.5,9.8 9.5,9.7 C9.6,9.5 9.5,9.4 9.5,9.3 C9.4,9.2 8.9,8 8.7,7.5 C8.5,7 8.3,7.1 8.2,7.1 L7.7,7.1 C7.5,7.1 7.3,7.2 7.1,7.4 C6.9,7.7 6.3,8.3 6.3,9.5 C6.3,10.7 7.1,11.8 7.3,12 C7.4,12.2 8.9,14.6 11.3,15.6 C13.3,16.5 13.7,16.4 14.2,16.3 C14.7,16.2 15.6,15.7 15.8,15.2 C16,14.6 16,14.2 15.9,14.1 C15.8,14 15.7,13.9 15.7,13.5 Z", Brush("#25D366"));
                 break;
             case 4:
-                background=new LinearGradientBrush(
+                background = new LinearGradientBrush(
                     (Color)ColorConverter.ConvertFromString("#F58529")!,
                     (Color)ColorConverter.ConvertFromString("#DD2A7B")!, 55);
-                radius=11;
-                mark.Children.Add(new System.Windows.Shapes.Rectangle {
-                    Width=16, Height=16, RadiusX=4.5, RadiusY=4.5, Stroke=Brushes.White, StrokeThickness=1.8, Fill=Brushes.Transparent
+                radius = 11;
+                mark.Children.Add(new System.Windows.Shapes.Rectangle
+                {
+                    Width = 16,
+                    Height = 16,
+                    RadiusX = 4.5,
+                    RadiusY = 4.5,
+                    Stroke = Brushes.White,
+                    StrokeThickness = 1.8,
+                    Fill = Brushes.Transparent
                 });
                 Canvas.SetLeft(mark.Children[^1], 4);
                 Canvas.SetTop(mark.Children[^1], 4);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse {
-                    Width=7.2, Height=7.2, Stroke=Brushes.White, StrokeThickness=1.8, Fill=Brushes.Transparent
+                mark.Children.Add(new System.Windows.Shapes.Ellipse
+                {
+                    Width = 7.2,
+                    Height = 7.2,
+                    Stroke = Brushes.White,
+                    StrokeThickness = 1.8,
+                    Fill = Brushes.Transparent
                 });
                 Canvas.SetLeft(mark.Children[^1], 8.4);
                 Canvas.SetTop(mark.Children[^1], 8.4);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=2.2, Height=2.2, Fill=Brushes.White });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 2.2, Height = 2.2, Fill = Brushes.White });
                 Canvas.SetLeft(mark.Children[^1], 15.4);
                 Canvas.SetTop(mark.Children[^1], 6.4);
                 break;
             case 5:
-                background=Brush("#1877F2"); radius=18;
+                background = Brush("#1877F2"); radius = 18;
                 Add("M13.4,20.2 L13.4,12.6 16.1,12.6 16.5,9.4 13.4,9.4 13.4,7.7 C13.4,6.8 13.7,6.2 15.1,6.2 L16.6,6.2 16.6,3.4 C16.3,3.4 15.2,3.3 14,3.3 C11.4,3.3 9.6,4.9 9.6,7.6 L9.6,9.4 7,9.4 7,12.6 9.6,12.6 9.6,20.2 Z", Brushes.White);
                 break;
             case 6:
-                background=Brush("#111111"); radius=11;
+                background = Brush("#111111"); radius = 11;
                 Add("M14.2,4.2 C14.6,6.6 16.2,8.1 18.4,8.4 L18.4,11.2 C16.8,11.1 15.4,10.5 14.3,9.6 L14.3,15.4 C14.3,18.3 12,20.4 9.2,20.4 C6.5,20.4 4.4,18.4 4.4,15.7 C4.4,13 6.6,11 9.3,11 C9.6,11 9.9,11 10.2,11.1 L10.2,14 C9.9,13.9 9.6,13.8 9.3,13.8 C8.2,13.8 7.3,14.6 7.3,15.7 C7.3,16.8 8.2,17.6 9.3,17.6 C10.5,17.6 11.4,16.7 11.4,15.4 L11.4,4.2 Z", Brushes.White);
                 break;
             case 7:
-                background=Brush("#FF4500"); radius=18;
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=12.5, Height=10.2, Fill=Brushes.White });
+                background = Brush("#FF4500"); radius = 18;
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 12.5, Height = 10.2, Fill = Brushes.White });
                 Canvas.SetLeft(mark.Children[^1], 5.8);
                 Canvas.SetTop(mark.Children[^1], 8.2);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=3.2, Height=3.2, Fill=Brushes.White });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 3.2, Height = 3.2, Fill = Brushes.White });
                 Canvas.SetLeft(mark.Children[^1], 3.4);
                 Canvas.SetTop(mark.Children[^1], 10.4);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=3.2, Height=3.2, Fill=Brushes.White });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 3.2, Height = 3.2, Fill = Brushes.White });
                 Canvas.SetLeft(mark.Children[^1], 17.4);
                 Canvas.SetTop(mark.Children[^1], 10.4);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=2.1, Height=2.1, Fill=Brush("#FF4500") });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 2.1, Height = 2.1, Fill = Brush("#FF4500") });
                 Canvas.SetLeft(mark.Children[^1], 8.4);
                 Canvas.SetTop(mark.Children[^1], 11.6);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=2.1, Height=2.1, Fill=Brush("#FF4500") });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 2.1, Height = 2.1, Fill = Brush("#FF4500") });
                 Canvas.SetLeft(mark.Children[^1], 13.5);
                 Canvas.SetTop(mark.Children[^1], 11.6);
                 Add("M12,4.2 L12,7.4", Brushes.Transparent, Brushes.White, 1.6);
-                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width=2.4, Height=2.4, Fill=Brushes.White });
+                mark.Children.Add(new System.Windows.Shapes.Ellipse { Width = 2.4, Height = 2.4, Fill = Brushes.White });
                 Canvas.SetLeft(mark.Children[^1], 10.8);
                 Canvas.SetTop(mark.Children[^1], 3.2);
                 break;
             case 8:
-                background=Brush("#FFFC00"); radius=11;
+                background = Brush("#FFFC00"); radius = 11;
                 Add("M12,3.6 C8.2,3.6 5.4,6.5 5.4,10.2 L5.4,13.4 C5.4,14.3 4.6,15 3.8,15.4 C4.8,16.4 6.2,16.8 7.2,16.6 C8.2,18.6 9.9,19.8 12,19.8 C14.1,19.8 15.8,18.6 16.8,16.6 C17.8,16.8 19.2,16.4 20.2,15.4 C19.4,15 18.6,14.3 18.6,13.4 L18.6,10.2 C18.6,6.5 15.8,3.6 12,3.6 Z", Brushes.White);
                 break;
             case 9:
-                background=Brush("#0A66C2"); radius=8;
+                background = Brush("#0A66C2"); radius = 8;
                 Add("M5.2,9.2 L8.2,9.2 8.2,19.2 5.2,19.2 Z M6.7,4.4 A1.8,1.8 0 1 1 6.7,8 A1.8,1.8 0 1 1 6.7,4.4 M10.2,9.2 L13.1,9.2 13.1,10.6 C13.7,9.6 14.8,9 16.2,9 C18.6,9 19.6,10.5 19.6,13.2 L19.6,19.2 16.6,19.2 16.6,13.8 C16.6,12.5 16.2,11.6 15,11.6 C13.8,11.6 13.2,12.5 13.2,13.8 L13.2,19.2 10.2,19.2 Z", Brushes.White);
                 break;
             default:
-                background=Brush("#FF9900"); radius=11;
+                background = Brush("#FF9900"); radius = 11;
                 Add("M7.2,9.2 L8.1,6.4 C8.4,5.5 9.2,5 10.1,5 L13.9,5 C14.8,5 15.6,5.5 15.9,6.4 L16.8,9.2 L18.6,9.2 C19.4,9.2 20,9.9 19.8,10.7 L18.3,18.1 C18.1,18.9 17.4,19.4 16.6,19.4 L7.4,19.4 C6.6,19.4 5.9,18.9 5.7,18.1 L4.2,10.7 C4,9.9 4.6,9.2 5.4,9.2 Z", Brushes.White);
                 Add("M9.2,9.2 L9.8,6.8 L14.2,6.8 L14.8,9.2", Brushes.Transparent, Brush("#FF9900"), 1.5);
                 break;
         }
-        return new() {
-            Child=new Viewbox { Child=mark, Width=22, Height=22 },
-            Background=background, Width=36, Height=36, CornerRadius=new(radius),
-            VerticalAlignment=VerticalAlignment.Center
+        return new()
+        {
+            Child = new Viewbox { Child = mark, Width = size * 20 / 32, Height = size * 20 / 32 },
+            Background = background,
+            Width = size,
+            Height = size,
+            CornerRadius = new(radius * size / 32),
+            VerticalAlignment = VerticalAlignment.Center
         };
     }
 }
@@ -232,55 +297,59 @@ internal sealed class TimerRing : FrameworkElement
     private readonly Border container;
     private double progress = 1;
     private readonly bool locked;
-    private readonly Color start,end;
-    public TimerRing(LockSession? s, int seconds)
+    private readonly Color start, end;
+    public TimerRing(LockSession? s, int seconds, double size = 248)
     {
-        Width=Height=248;
-        locked = s!=null;
-        start = s?.Tier switch {
-            Tier.Heavy=>((SolidColorBrush)Ui.Brush("Amber")).Color,
-            Tier.Frozen=>((SolidColorBrush)Ui.Brush("Red")).Color,
-            _=>((SolidColorBrush)Ui.Brush("Ink")).Color
+        Width = Height = size;
+        locked = s != null;
+        start = s?.Tier switch
+        {
+            Tier.Heavy => ((SolidColorBrush)Ui.Brush("Amber")).Color,
+            Tier.Frozen => ((SolidColorBrush)Ui.Brush("Red")).Color,
+            _ => ((SolidColorBrush)Ui.Brush("Ink")).Color
         };
         end = start;
-        time = Ui.Text("",34,"Ink",true);
+        time = Ui.Text("", size < 220 ? 28 : 34, "Ink", true);
         time.TextWrapping = TextWrapping.NoWrap;
         time.FontFamily = new FontFamily("Segoe UI");
-        var symbol = Ui.Center(Ui.Glyph(locked?"\uE72E":"\uE785",22,locked?"Amber":"Accent")).Space(b:10);
-        var status = Ui.Center(Ui.Text(s == null ? "Ready to lock" : s.Tier + " lock",13,"Dim",true)).Space(t:5);
-        container = new Border { Child=Ui.Stack(symbol,time,status), VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center };
+        time.TextAlignment = TextAlignment.Center;
+        time.HorizontalAlignment = HorizontalAlignment.Center;
+        var symbol = Ui.Center(Ui.Glyph(locked ? "\uE72E" : "\uE785", 22, locked ? "Amber" : "Accent")).Space(b: 10);
+        var status = Ui.Center(Ui.Text(s == null ? "Ready to lock" : s.Tier + " lock", 13, "Dim", true)).Space(t: 5);
+        container = new Border { Child = Ui.Stack(symbol, time, status), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         AddVisualChild(container);
         AddLogicalChild(container);
-        Update(seconds,s?.Duration??seconds);
+        Update(seconds, s?.Duration ?? seconds);
     }
-    protected override int VisualChildrenCount=>1;
-    protected override Visual GetVisualChild(int index)=>container;
-    protected override Size MeasureOverride(Size availableSize) { container.Measure(availableSize);return new(248,248); }
-    protected override Size ArrangeOverride(Size finalSize) { container.Arrange(new Rect(finalSize));return finalSize; }
-    public void Update(int seconds,int duration)
+    protected override int VisualChildrenCount => 1;
+    protected override Visual GetVisualChild(int index) => container;
+    protected override Size MeasureOverride(Size availableSize) { container.Measure(availableSize); return new(Width, Height); }
+    protected override Size ArrangeOverride(Size finalSize) { container.Arrange(new Rect(finalSize)); return finalSize; }
+    public void Update(int seconds, int duration)
     {
-        time.Text=seconds==0 ? "--:--:--" : Ui.Clock(seconds);
-        time.FontSize=Math.Min(36,288d/time.Text.Length);
-        progress=Math.Clamp((double)seconds/Math.Max(1,duration),0,1);
+        time.Text = seconds == 0 ? "0m" : locked ? TimerView.LiveClock(seconds * 1000L) : TimerView.Time(seconds * 1000L);
+        time.FontSize = Math.Min(Width < 220 ? 28 : 36, (Width < 220 ? 220d : 288d) / time.Text.Length);
+        progress = Math.Clamp((double)seconds / Math.Max(1, duration), 0, 1);
         InvalidateVisual();
     }
     protected override void OnRender(DrawingContext dc)
     {
-        var center = new Point(124,124);
-        Point At(double degrees,double radius)
+        double radius = Width * 107 / 248;
+        var center = new Point(Width / 2, Height / 2);
+        Point At(double degrees, double r)
         {
-            double theta=(degrees-90)*Math.PI/180;
-            return center + new Vector(Math.Cos(theta)*radius, Math.Sin(theta)*radius);
+            double theta = (degrees - 90) * Math.PI / 180;
+            return center + new Vector(Math.Cos(theta) * r, Math.Sin(theta) * r);
         }
-        dc.DrawEllipse(null,new Pen(Ui.Brush("Line"),3),center,107,107);
+        dc.DrawEllipse(null, new Pen(Ui.Brush("Line"), 3), center, radius, radius);
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
-            double angle=359.99*progress;
-            c.BeginFigure(At(0,107),false,false);
-            c.ArcTo(At(angle,107),new Size(107,107),0,angle>180,SweepDirection.Clockwise,true,false);
+            double angle = 359.99 * progress;
+            c.BeginFigure(At(0, radius), false, false);
+            c.ArcTo(At(angle, radius), new Size(radius, radius), 0, angle > 180, SweepDirection.Clockwise, true, false);
         }
-        dc.DrawGeometry(null,new Pen(new SolidColorBrush(start),3)
-            {StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},g);
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(start), 3)
+        { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
     }
 }

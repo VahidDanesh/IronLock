@@ -6,7 +6,7 @@
  </WindowChrome.WindowChrome>
  <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Base}">
   <Grid>
-   <Grid.ColumnDefinitions><ColumnDefinition Width="196"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition x:Name="RailColumn" Width="196"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" CornerRadius="10,0,0,10">
     <DockPanel Margin="10,0,10,16">
      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,18,0,22">
@@ -35,15 +35,15 @@
    <DockPanel Grid.Column="1">
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="36" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True" x:Name="WindowButtons"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="Scroller">
-     <StackPanel Margin="28,0,28,24">
-      <DockPanel Margin="0,4,0,18">
+     <StackPanel x:Name="PagePad" Margin="22,0,22,12">
+      <DockPanel Margin="0,0,0,10">
        <ContentControl x:Name="HeaderAction" DockPanel.Dock="Right" VerticalAlignment="Center"/>
        <StackPanel>
         <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock x:Name="Subtitle" Foreground="{DynamicResource Dim}" Margin="0,4,0,0" FontSize="13"/>
+        <TextBlock x:Name="Subtitle" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" FontSize="13"/>
        </StackPanel>
       </DockPanel>
-      <Border x:Name="Banner" Visibility="Collapsed" CornerRadius="8" Background="#20FFAA44" Padding="12,8" Margin="0,0,0,12">
+      <Border x:Name="Banner" Visibility="Collapsed" CornerRadius="8" Background="#20FFAA44" Padding="12,8" Margin="0,0,0,8">
        <TextBlock x:Name="Problem" Foreground="{DynamicResource Amber}"/>
       </Border>
       <ContentControl x:Name="Body" HorizontalContentAlignment="Stretch"/>

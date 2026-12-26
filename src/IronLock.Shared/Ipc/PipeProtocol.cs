@@ -24,7 +24,8 @@ public static class PipeProtocol
     public const string UserName = "IronLockIPC.User";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        IgnoreReadOnlyProperties = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        IgnoreReadOnlyProperties = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter() }
     };
 

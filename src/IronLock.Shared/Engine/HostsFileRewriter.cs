@@ -19,7 +19,7 @@ public static class HostsFileRewriter
         {
             if (start < 2 || end < start || src.LastIndexOf(Start, StringComparison.Ordinal) != start ||
                 src.LastIndexOf(End, StringComparison.Ordinal) != end ||
-                src.Substring(start-2, 2) != "\r\n" || src[end..].StartsWith(End + "\r\n", StringComparison.Ordinal) == false)
+                src.Substring(start - 2, 2) != "\r\n" || src[end..].StartsWith(End + "\r\n", StringComparison.Ordinal) == false)
                 throw new InvalidDataException("IronLock hosts markers are damaged. Check hosts manually.");
             src = src.Remove(start - 2, end + End.Length + 4 - start);
         }

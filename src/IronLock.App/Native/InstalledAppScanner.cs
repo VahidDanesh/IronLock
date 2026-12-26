@@ -16,7 +16,7 @@ internal static class InstalledAppScanner
             if (!File.Exists(path)) return null;
             using var icon = Icon.ExtractAssociatedIcon(path);
             if (icon == null) return null;
-            var image = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,BitmapSizeOptions.FromWidthAndHeight(24,24));
+            var image = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(24, 24));
             image.Freeze();
             return image;
         }
@@ -27,28 +27,28 @@ internal static class InstalledAppScanner
     {
         List<string> paths = [];
         foreach (var p in Process.GetProcesses())
-        using(p)
-        {
-            try { if (p.SessionId!=0 && p.MainModule is {} m) paths.Add(m.FileName); }
-            catch { /* protected process */ }
-        }
+            using (p)
+            {
+                try { if (p.SessionId != 0 && p.MainModule is { } m) paths.Add(m.FileName); }
+                catch { /* protected process */ }
+            }
         return Filter(paths);
     }
 
-    private static string[] Filter(IEnumerable<string> paths) => paths.Where(p=>p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)
-        && !p.StartsWith(@"\\") && ProcessFingerprintMatcher.Safe(new(Path.GetFileName(p),p)))
-        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(Path.GetFileName,StringComparer.OrdinalIgnoreCase).ToArray();
+    private static string[] Filter(IEnumerable<string> paths) => paths.Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && !p.StartsWith(@"\\") && ProcessFingerprintMatcher.Safe(new(Path.GetFileName(p), p)))
+        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToArray();
 
     public static string[] Installed()
     {
         var results = new List<string>();
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        foreach (var root in new[] { Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms })
+        foreach (var root in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms })
         {
-            string folder=Environment.GetFolderPath(root);
+            string folder = Environment.GetFolderPath(root);
             if (!Directory.Exists(folder)) continue;
-            foreach(string link in Directory.EnumerateFiles(folder,"*.lnk",new EnumerationOptions
-                { RecurseSubdirectories=true, IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint }))
+            foreach (string link in Directory.EnumerateFiles(folder, "*.lnk", new EnumerationOptions
+            { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
             {
                 try { results.Add((string)shell.CreateShortcut(link).TargetPath); } catch { }
             }
@@ -56,15 +56,15 @@ internal static class InstalledAppScanner
         // Read registered MSIX package manifests for the current desktop account.
         using var packages = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
             @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
-        foreach(string key in packages?.GetSubKeyNames() ?? [])
+        foreach (string key in packages?.GetSubKeyNames() ?? [])
         {
             try
             {
-                using var package=packages!.OpenSubKey(key);
+                using var package = packages!.OpenSubKey(key);
                 if (package?.GetValue("PackageRootFolder") is not string root) continue;
-                var xml=XDocument.Load(Path.Combine(root,"AppxManifest.xml"));
-                foreach(var item in xml.Descendants().Where(x=>x.Name.LocalName=="Application"))
-                    if (item.Attribute("Executable")?.Value is {} exe) results.Add(Path.Combine(root,exe));
+                var xml = XDocument.Load(Path.Combine(root, "AppxManifest.xml"));
+                foreach (var item in xml.Descendants().Where(x => x.Name.LocalName == "Application"))
+                    if (item.Attribute("Executable")?.Value is { } exe) results.Add(Path.Combine(root, exe));
             }
             catch { }
         }
@@ -73,27 +73,27 @@ internal static class InstalledAppScanner
 
     public static AppRule[] EnrichAll(AppRule[] rules)
     {
-        string[] running=Running();
-        return rules.Select(r=>Enrich(r,running)).ToArray();
+        string[] running = Running();
+        return rules.Select(r => Enrich(r, running)).ToArray();
     }
 
-    private static AppRule Enrich(AppRule rule,string[] running)
+    private static AppRule Enrich(AppRule rule, string[] running)
     {
         if (rule.Hash != null) return rule;
-        var path=running.FirstOrDefault(x=>Path.GetFileName(x).Equals(rule.Name,StringComparison.OrdinalIgnoreCase));
-        if (path==null)
+        var path = running.FirstOrDefault(x => Path.GetFileName(x).Equals(rule.Name, StringComparison.OrdinalIgnoreCase));
+        if (path == null)
         {
-            path=Installed().FirstOrDefault(x=>Path.GetFileName(x).Equals(rule.Name,StringComparison.OrdinalIgnoreCase));
-            foreach(var folder in new[] { Environment.SpecialFolder.ApplicationData,Environment.SpecialFolder.LocalApplicationData,
+            path = Installed().FirstOrDefault(x => Path.GetFileName(x).Equals(rule.Name, StringComparison.OrdinalIgnoreCase));
+            foreach (var folder in new[] { Environment.SpecialFolder.ApplicationData,Environment.SpecialFolder.LocalApplicationData,
                 Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86 })
             {
-                if (path!=null) break;
-                var candidate=Path.Combine(Environment.GetFolderPath(folder),
-                    rule.Name=="Telegram.exe"?"Telegram Desktop":Path.GetFileNameWithoutExtension(rule.Name),rule.Name);
-                if (File.Exists(candidate)) { path=candidate; break; }
+                if (path != null) break;
+                var candidate = Path.Combine(Environment.GetFolderPath(folder),
+                    rule.Name == "Telegram.exe" ? "Telegram Desktop" : Path.GetFileNameWithoutExtension(rule.Name), rule.Name);
+                if (File.Exists(candidate)) { path = candidate; break; }
             }
         }
-        if(path!=null) try { return ProcessFingerprintMatcher.Inspect(path); } catch { }
+        if (path != null) try { return ProcessFingerprintMatcher.Inspect(path); } catch { }
         return rule;
     }
 }

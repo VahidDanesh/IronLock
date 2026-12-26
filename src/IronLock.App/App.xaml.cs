@@ -12,16 +12,16 @@ public partial class App : Application
     private Forms.NotifyIcon? tray;
     private PipeClientService? client;
     private MainWindow? desktop;
-    private static string Preferences => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IronLock","theme.txt");
-    private static string CustomPreferences => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IronLock","theme-custom.txt");
+    private static string Preferences => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IronLock", "theme.txt");
+    private static string CustomPreferences => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IronLock", "theme-custom.txt");
     public static string ThemeName { get; private set; } = "dark";
     public static string CustomBase { get; private set; } = "dark";
     public static string CustomAccent { get; private set; } = "#5EB1C4";
     public static bool Light => ThemeName is "light" or "classic-light" || ThemeName == "custom" && CustomBase == "light";
 
-    public static void Theme(string name,bool save = true)
+    public static void Theme(string name, bool save = true)
     {
-        foreach (var key in new[]{"Accent","Primary","OnPrimary","Selected","Hover"})
+        foreach (var key in new[] { "Accent", "Primary", "OnPrimary", "Selected", "Hover" })
             Current.Resources.Remove(key);
         ThemeName = name is "classic" or "classic-light" or "light" or "ocean" or "custom" ? name : "dark";
         string file = ThemeName switch
@@ -33,25 +33,25 @@ public partial class App : Application
             "custom" => CustomBase == "light" ? "ClassicLight" : "Classic",
             _ => "Dark"
         };
-        Current.Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"Themes/Glass{file}.xaml",UriKind.Relative) };
+        Current.Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"Themes/Glass{file}.xaml", UriKind.Relative) };
         if (ThemeName == "custom") ApplyAccent(CustomAccent);
-        foreach (Window w in Current.Windows) DwmGlassHelper.Apply(w,w != Current.MainWindow);
+        foreach (Window w in Current.Windows) DwmGlassHelper.Apply(w, w != Current.MainWindow);
         if (save)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Preferences)!);
-            File.WriteAllText(Preferences,ThemeName);
+            File.WriteAllText(Preferences, ThemeName);
         }
     }
 
-    public static void Custom(string basis,string accent,bool save = true)
+    public static void Custom(string basis, string accent, bool save = true)
     {
         CustomBase = basis == "light" ? "light" : "dark";
         CustomAccent = NormalizeAccent(accent) ?? CustomAccent;
-        Theme("custom",save);
+        Theme("custom", save);
         if (save)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CustomPreferences)!);
-            File.WriteAllText(CustomPreferences,CustomBase + Environment.NewLine + CustomAccent);
+            File.WriteAllText(CustomPreferences, CustomBase + Environment.NewLine + CustomAccent);
         }
     }
 
@@ -82,14 +82,14 @@ public partial class App : Application
     static void ApplyAccent(string hex)
     {
         var accent = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)!;
-        Paint("Accent",accent);
-        Paint("Primary",accent);
-        Paint("OnPrimary",Luma(accent) > 160 ? System.Windows.Media.Color.FromRgb(0x11,0x11,0x11) : System.Windows.Media.Colors.White);
-        Paint("Selected",Mix(ColorOf("Selected"),accent,Light ? 0.22 : 0.32));
-        Paint("Hover",Mix(ColorOf("Hover"),accent,Light ? 0.10 : 0.16));
+        Paint("Accent", accent);
+        Paint("Primary", accent);
+        Paint("OnPrimary", Luma(accent) > 160 ? System.Windows.Media.Color.FromRgb(0x11, 0x11, 0x11) : System.Windows.Media.Colors.White);
+        Paint("Selected", Mix(ColorOf("Selected"), accent, Light ? 0.22 : 0.32));
+        Paint("Hover", Mix(ColorOf("Hover"), accent, Light ? 0.10 : 0.16));
     }
 
-    static void Paint(string key,System.Windows.Media.Color color)
+    static void Paint(string key, System.Windows.Media.Color color)
     {
         var brush = new System.Windows.Media.SolidColorBrush(color);
         Current.Resources[key] = brush;
@@ -101,7 +101,7 @@ public partial class App : Application
 
     static double Luma(System.Windows.Media.Color color) => 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
 
-    static System.Windows.Media.Color Mix(System.Windows.Media.Color from,System.Windows.Media.Color to,double amount) =>
+    static System.Windows.Media.Color Mix(System.Windows.Media.Color from, System.Windows.Media.Color to, double amount) =>
         System.Windows.Media.Color.FromRgb(
             (byte)(from.R + (to.R - from.R) * amount),
             (byte)(from.G + (to.G - from.G) * amount),
@@ -112,43 +112,45 @@ public partial class App : Application
         base.OnStartup(e);
         bool test = e.Args.Contains("--self-test"), local = test || e.Args.Contains("--local-dev");
         var instance = @"Local\IronLock.UI" + (test ? Process.GetCurrentProcess().Id.ToString() : local ? ".Demo" : "");
-        single = new Mutex(true,instance,out var first);
-        reopen = new EventWaitHandle(false,EventResetMode.AutoReset,instance+".Open");
+        single = new Mutex(true, instance, out var first);
+        reopen = new EventWaitHandle(false, EventResetMode.AutoReset, instance + ".Open");
         if (!first) { reopen.Set(); Shutdown(); return; }
         try
         {
             if (!test)
             {
                 LoadCustom();
-                if (File.Exists(Preferences)) Theme(File.ReadAllText(Preferences).Trim(),false);
+                if (File.Exists(Preferences)) Theme(File.ReadAllText(Preferences).Trim(), false);
             }
             client = new(local);
-            var main = desktop = new MainWindow(client,test);
+            var main = desktop = new MainWindow(client, test);
             MainWindow = main;
-            if (test) { main.Loaded += async (_,_) => await main.SelfTest(); main.Show(); return; }
+            if (test) { main.Loaded += async (_, _) => await main.SelfTest(); main.Show(); return; }
             void Show()
             {
                 main.Show();
                 if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
                 main.Activate();
             }
-            listener = ThreadPool.RegisterWaitForSingleObject(reopen,(_,_)=>Dispatcher.BeginInvoke(Show),null,-1,false);
+            listener = ThreadPool.RegisterWaitForSingleObject(reopen, (_, _) => Dispatcher.BeginInvoke(Show), null, -1, false);
             var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Open IronLock",null,(_,_) => Show());
-            menu.Items.Add("Exit tray",null,(_,_) => Shutdown());
+            menu.Items.Add("Open IronLock", null, (_, _) => Show());
+            menu.Items.Add("Exit tray", null, (_, _) => Shutdown());
             tray = new Forms.NotifyIcon
             {
                 Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-                Text = local ? "IronLock · Simulation" : InstallMode.User ? "IronLock · This account" : "IronLock", Visible = true, ContextMenuStrip=menu
+                Text = local ? "IronLock · Simulation" : InstallMode.User ? "IronLock · This account" : "IronLock",
+                Visible = true,
+                ContextMenuStrip = menu
             };
-            tray.DoubleClick += (_,_) => Show();
+            tray.DoubleClick += (_, _) => Show();
             if (!e.Args.Contains("--tray")) Show();
-            if (!local) main.Loaded += (_,_) => main.ShowWelcome();
+            if (!local) main.Loaded += (_, _) => main.ShowWelcome();
         }
         catch (Exception ex)
         {
-            if (test) File.WriteAllText("self-test-failure.log",ex.ToString());
-            else MessageBox.Show(ex.Message,"IronLock");
+            if (test) File.WriteAllText("self-test-failure.log", ex.ToString());
+            else MessageBox.Show(ex.Message, "IronLock");
             Shutdown(1);
         }
     }

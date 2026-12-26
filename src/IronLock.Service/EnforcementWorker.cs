@@ -23,14 +23,14 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
 
     private void Save()
     {
-        repo.Save("state",state);
+        repo.Save("state", state);
         saved = Environment.TickCount64;
     }
 
     private void Tick()
     {
         long now = Environment.TickCount64;
-        if (LockTimerStateMachine.Advance(state,now,repo.Boot,DateTime.Now, now - reported <= 2200 ? foreground : null))
+        if (LockTimerStateMachine.Advance(state, now, repo.Boot, DateTime.Now, now - reported <= 2200 ? foreground : null))
         {
             dirty = true;
             Save();
@@ -45,14 +45,14 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
             Tick();
             if (r.Method == Op.Foreground)
             {
-                foreground = state.Budgets.Where(b => r.Items?.Contains(b.ProfileId.ToString()) == true).Select(b=>b.ProfileId).ToHashSet();
+                foreground = state.Budgets.Where(b => r.Items?.Contains(b.ProfileId.ToString()) == true).Select(b => b.ProfileId).ToHashSet();
                 reported = Environment.TickCount64;
             }
             else if (r.Method != Op.Status)
             {
                 var copy = PipeProtocol.Copy(state);
-                LockTimerStateMachine.Apply(copy,r,DateTime.Now);
-                repo.Save("state",copy);
+                LockTimerStateMachine.Apply(copy, r, DateTime.Now);
+                repo.Save("state", copy);
                 state = copy;
                 dirty = true;
             }
@@ -72,11 +72,11 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
             using var processes = settings.Simulation ? null : new ProcessBlockerEnforcer(settings.Owner);
             var policy = settings.Machine ? new BrowserPolicyEnforcer(db) : null;
             using var parent = settings.Simulation ? Process.GetProcessById(settings.Parent) : null;
-            var server = new NamedPipeServer(settings.Pipe,settings.Owner);
+            var server = new NamedPipeServer(settings.Pipe, settings.Owner);
             using var ipc = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            var pipe = server.Serve(Command,ipc.Token);
+            var pipe = server.Serve(Command, ipc.Token);
             long refreshed = -3000, scanned = -400;
-            EnforcementPlan plan = new([],[],[],[]);
+            EnforcementPlan plan = new([], [], [], []);
             try
             {
                 while (!stoppingToken.IsCancellationRequested && !pipe.IsCompleted)
@@ -94,7 +94,7 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
                         }
                     }
                     long now = Environment.TickCount64;
-                    if (settings.Machine && (changed || now-refreshed >= 3000 || hosts!.Dirty))
+                    if (settings.Machine && (changed || now - refreshed >= 3000 || hosts!.Dirty))
                     {
                         List<string> errors = [];
                         try { policy!.Apply(plan); } catch (Exception ex) { errors.Add(ex.Message); }
@@ -102,9 +102,10 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
                         lock (gate) state.Health = string.Join(" · ", errors);
                         refreshed = now;
                     }
-                    if (processes != null && (changed || now-scanned >= 400 || processes.Signaled))
+                    if (processes != null && (changed || now - scanned >= 400 || processes.Signaled))
                     {
-                        processes.Scan(plan.Apps, (rule,terminate) => {
+                        processes.Scan(plan.Apps, (rule, terminate) =>
+                        {
                             lock (gate)
                             {
                                 Tick();
@@ -121,7 +122,7 @@ internal sealed class EnforcementWorker(ServerSettings settings, IHostApplicatio
                         });
                         scanned = now;
                     }
-                    await Task.Delay(100,stoppingToken);
+                    await Task.Delay(100, stoppingToken);
                 }
             }
             finally

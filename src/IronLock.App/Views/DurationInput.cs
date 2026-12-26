@@ -20,18 +20,18 @@ internal sealed class DurationInput : TextBox
         FontSize = 16;
         FontWeight = FontWeights.SemiBold;
         FlowDirection = FlowDirection.LeftToRight;
-        PreviewMouseLeftButtonDown += (_,e) =>
+        PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (IsKeyboardFocusWithin) return;
             Focus();
             e.Handled = true;
         };
-        GotKeyboardFocus += (_,_) => SelectAll();
+        GotKeyboardFocus += (_, _) => SelectAll();
     }
 
     public void SubmitOnEnter(Button button)
     {
-        KeyDown += (_,e) =>
+        KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || !button.IsEnabled) return;
             e.Handled = true;
@@ -50,7 +50,7 @@ internal sealed class DurationInput : TextBox
             hint.Foreground = Brush(valid ? "Dim" : "Amber");
             preview?.Invoke(seconds);
         }
-        TextChanged += (_,_) => Update();
+        TextChanged += (_, _) => Update();
         Update();
         SubmitOnEnter(submit);
     }

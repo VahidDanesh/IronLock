@@ -15,7 +15,7 @@ public readonly record struct TimerTotals(long FocusMs, long BreakMs)
         kind == TimerKind.Focus ? new(ms, 0) : new(0, ms);
 }
 
-public sealed record LockHistory(IReadOnlyDictionary<DateOnly,long> Milliseconds, IReadOnlySet<DateOnly> OverlapDays);
+public sealed record LockHistory(IReadOnlyDictionary<DateOnly, long> Milliseconds, IReadOnlySet<DateOnly> OverlapDays);
 
 public readonly record struct TimerDay(DateOnly Date, TimerTotals Time, long? LockMs, bool HasOverlap)
 {
@@ -25,7 +25,7 @@ public readonly record struct TimerDay(DateOnly Date, TimerTotals Time, long? Lo
 public sealed record TimerPeriod(TimerDay[] Days, TimerTotals Total, bool HasOlder, long? LockMs,
     int MatchedDays, long MatchedFocusMs, long MatchedLockMs)
 {
-    public double? ProductivityRate => MatchedLockMs>0 ? 100d*MatchedFocusMs/MatchedLockMs : null;
+    public double? ProductivityRate => MatchedLockMs > 0 ? 100d * MatchedFocusMs / MatchedLockMs : null;
 }
 
 // Immutable snapshots let WPF update the live session while the store adds
@@ -44,10 +44,10 @@ public sealed class TimerHistory
 
     public TimerDay Day(DateOnly date, LockHistory? locks)
     {
-        var time=On(date);
-        long? ms=locks?.Milliseconds.GetValueOrDefault(date);
-        bool matched=ms>0 && time.FocusMs>0 && locks!.OverlapDays.Contains(date);
-        return new(date,time,ms,matched);
+        var time = On(date);
+        long? ms = locks?.Milliseconds.GetValueOrDefault(date);
+        bool matched = ms > 0 && time.FocusMs > 0 && locks!.OverlapDays.Contains(date);
+        return new(date, time, ms, matched);
     }
 
     public TimerPeriod Ending(DateOnly end, int length, LockHistory? locks = null)
@@ -57,20 +57,20 @@ public sealed class TimerHistory
         var rows = new TimerDay[length];
         TimerTotals sum = default;
         long? locked = locks == null ? null : 0;
-        int matched=0;
-        long focusMs=0, lockMs=0;
+        int matched = 0;
+        long focusMs = 0, lockMs = 0;
         for (int i = 0; i < length; i++)
         {
             var date = start.AddDays(i);
-            rows[i] = Day(date,locks);
+            rows[i] = Day(date, locks);
             sum += rows[i].Time;
             locked += rows[i].LockMs;
             // Overlap qualifies a date. Use the complete daily durations, including
             // breaks spent under lock, rather than averaging daily percentages.
-            if(!rows[i].HasOverlap)continue;
+            if (!rows[i].HasOverlap) continue;
             matched++;
-            focusMs+=rows[i].Time.FocusMs;
-            lockMs+=rows[i].LockMs!.Value;
+            focusMs += rows[i].Time.FocusMs;
+            lockMs += rows[i].LockMs!.Value;
         }
         bool older = first < start || locks?.Milliseconds.Any(x => x.Key < start && x.Value > 0) == true;
         return new(rows, sum, older, locked, matched, focusMs, lockMs);

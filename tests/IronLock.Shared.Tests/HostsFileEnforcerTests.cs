@@ -30,13 +30,13 @@ public sealed class HostsFileEnforcerTests : IDisposable
         var attributes = File.GetAttributes(Hosts);
         var permissions = Permissions();
         var whatsapp = BuiltInPresets.All.Single(p => p.Name == "WhatsApp");
-        var plan = EnforcementPlan.From([new BlockProfile { Sites=whatsapp.Sites }]);
-        var blocked = HostsFileRewriter.Rewrite(Original,plan.Hosts);
-        HostsFileEnforcer.Replace(Hosts,true,Original,blocked);
-        Assert.Contains("0.0.0.0 web.whatsapp.com",File.ReadAllText(Hosts));
+        var plan = EnforcementPlan.From([new BlockProfile { Sites = whatsapp.Sites }]);
+        var blocked = HostsFileRewriter.Rewrite(Original, plan.Hosts);
+        HostsFileEnforcer.Replace(Hosts, true, Original, blocked);
+        Assert.Contains("0.0.0.0 web.whatsapp.com", File.ReadAllText(Hosts));
         Assert.Equal(attributes, File.GetAttributes(Hosts));
         Assert.Equal(permissions, Permissions());
-        HostsFileEnforcer.Replace(Hosts,true,blocked,HostsFileRewriter.Rewrite(blocked,[]));
+        HostsFileEnforcer.Replace(Hosts, true, blocked, HostsFileRewriter.Rewrite(blocked, []));
         Assert.Equal(Original, File.ReadAllBytes(Hosts));
         Assert.Equal(attributes, File.GetAttributes(Hosts));
         Assert.Equal(permissions, Permissions());
@@ -46,26 +46,26 @@ public sealed class HostsFileEnforcerTests : IDisposable
     [Fact]
     public void FailureToReplaceRestoresReadOnlyAndKeepsOriginal()
     {
-        File.WriteAllBytes(Hosts,Original);
+        File.WriteAllBytes(Hosts, Original);
         new FileInfo(Hosts).IsReadOnly = true;
-        using (var reader = File.Open(Hosts,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))
+        using (var reader = File.Open(Hosts, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            var error = Record.Exception(() => HostsFileEnforcer.Replace(Hosts,true,Original,[1,2,3]));
+            var error = Record.Exception(() => HostsFileEnforcer.Replace(Hosts, true, Original, [1, 2, 3]));
             Assert.True(error is IOException or UnauthorizedAccessException);
         }
         Assert.True(new FileInfo(Hosts).IsReadOnly);
-        Assert.Equal(Original,File.ReadAllBytes(Hosts));
+        Assert.Equal(Original, File.ReadAllBytes(Hosts));
         Assert.Single(folder.GetFiles());
     }
 
     [Fact]
     public void ConcurrentEditIsPreserved()
     {
-        File.WriteAllBytes(Hosts,Original);
+        File.WriteAllBytes(Hosts, Original);
         new FileInfo(Hosts).IsReadOnly = true;
-        Assert.Throws<IOException>(()=>HostsFileEnforcer.Replace(Hosts,true,[],[1]));
+        Assert.Throws<IOException>(() => HostsFileEnforcer.Replace(Hosts, true, [], [1]));
         Assert.True(new FileInfo(Hosts).IsReadOnly);
-        Assert.Equal(Original,File.ReadAllBytes(Hosts));
+        Assert.Equal(Original, File.ReadAllBytes(Hosts));
         Assert.Single(folder.GetFiles());
     }
 

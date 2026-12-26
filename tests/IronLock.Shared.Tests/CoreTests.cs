@@ -3,7 +3,7 @@ namespace IronLock.Shared.Tests;
 public class CoreTests
 {
     private readonly State state = TestState.Create();
-    private static readonly DateTime Now = new(2026,12,22,10,0,0);
+    private static readonly DateTime Now = new(2026, 12, 22, 10, 0, 0);
     private long time;
     private LockSession Start(LockOptions? options = null)
     {
@@ -29,22 +29,22 @@ public class CoreTests
             new(Op.SaveProfile,Profile:s.Profile with { Sites=[] }), new(Op.RemoveProfile,s.Profile.Id),
             new(Op.Add,s.Id,new() { Exceptions=["x.com"] }),new((Op)500,s.Id)];
         foreach (var r in invalid) Assert.Throws<InvalidOperationException>(() => Send(r));
-        Send(new(Op.Add,s.Id,new() { Apps=[new("Discord.exe")], Sites=["news.ycombinator.com"] }));
-        Send(new(Op.Extend,s.Id,Minutes:15));
+        Send(new(Op.Add, s.Id, new() { Apps = [new("Discord.exe")], Sites = ["news.ycombinator.com"] }));
+        Send(new(Op.Extend, s.Id, Minutes: 15));
         Assert.Equal(4440, s.Remaining);
-        Assert.Contains("news.ycombinator.com",s.Effective.Sites);
-        Assert.Contains("x.com",s.Effective.Sites);
-        Assert.Contains(s.Effective.Apps,x => x.Name == "Discord.exe");
-        Assert.DoesNotContain("news.ycombinator.com",state.Profiles[0].Sites);
+        Assert.Contains("news.ycombinator.com", s.Effective.Sites);
+        Assert.Contains("x.com", s.Effective.Sites);
+        Assert.Contains(s.Effective.Apps, x => x.Name == "Discord.exe");
+        Assert.DoesNotContain("news.ycombinator.com", state.Profiles[0].Sites);
     }
 
     [Fact]
     public void SafetyCapAndConfirmation()
     {
-        Assert.Throws<InvalidOperationException>(() => Start(new(60,Tier.Frozen)));
-        Assert.Throws<InvalidOperationException>(() => Start(new(1441,Tier.Frozen,Confirmation:"LOCK")));
-        var s = Start(new(1440,Tier.Frozen,Confirmation:"LOCK"));
-        Assert.Throws<InvalidOperationException>(() => Send(new(Op.Extend,s.Id,Minutes:1)));
+        Assert.Throws<InvalidOperationException>(() => Start(new(60, Tier.Frozen)));
+        Assert.Throws<InvalidOperationException>(() => Start(new(1441, Tier.Frozen, Confirmation: "LOCK")));
+        var s = Start(new(1440, Tier.Frozen, Confirmation: "LOCK"));
+        Assert.Throws<InvalidOperationException>(() => Send(new(Op.Extend, s.Id, Minutes: 1)));
     }
 
     [Theory]
@@ -52,30 +52,30 @@ public class CoreTests
     [InlineData(true)]
     public void LinkedInPassReleasesFeedAndRestoresHostsOnRelock(bool parentRule)
     {
-        const string host="www.linkedin.com";
-        var s=Start(new(60,Pass:new(5,Guard:false)));
-        Send(new(Op.Add,s.Id,new(){Sites=parentRule?["linkedin.com",host]:[host]}));
-        var before=EnforcementPlan.From([s.Effective]);
-        var file=HostsFileRewriter.Rewrite([],before.Hosts);
-        Assert.Contains(host,before.Hosts);
-        Send(new(Op.PreparePass,s.Id));
-        Send(new(Op.ActivatePass,s.Id,Items:[host]));
-        var plan=EnforcementPlan.From([s.Effective]);
-        Assert.False(s.Effective.Blocks(host+"/feed"));
+        const string host = "www.linkedin.com";
+        var s = Start(new(60, Pass: new(5, Guard: false)));
+        Send(new(Op.Add, s.Id, new() { Sites = parentRule ? ["linkedin.com", host] : [host] }));
+        var before = EnforcementPlan.From([s.Effective]);
+        var file = HostsFileRewriter.Rewrite([], before.Hosts);
+        Assert.Contains(host, before.Hosts);
+        Send(new(Op.PreparePass, s.Id));
+        Send(new(Op.ActivatePass, s.Id, Items: [host]));
+        var plan = EnforcementPlan.From([s.Effective]);
+        Assert.False(s.Effective.Blocks(host + "/feed"));
         Assert.True(s.Effective.Blocks("x.com"));
-        Assert.DoesNotContain(host,plan.Block);
-        Assert.DoesNotContain(host,plan.Hosts);
-        Assert.Contains("x.com",plan.Hosts);
-        if(parentRule)
+        Assert.DoesNotContain(host, plan.Block);
+        Assert.DoesNotContain(host, plan.Hosts);
+        Assert.Contains("x.com", plan.Hosts);
+        if (parentRule)
         {
-            Assert.Contains(host,plan.Allow);
+            Assert.Contains(host, plan.Allow);
             Assert.True(s.Effective.Blocks("jobs.linkedin.com"));
         }
-        var open=HostsFileRewriter.Rewrite(file,plan.Hosts);
-        Assert.DoesNotContain(" "+host+"\r\n",System.Text.Encoding.Latin1.GetString(open));
-        Send(new(Op.Relock,s.Id));
-        Assert.True(s.Effective.Blocks(host+"/feed"));
-        Assert.Equal(file,HostsFileRewriter.Rewrite(open,EnforcementPlan.From([s.Effective]).Hosts));
+        var open = HostsFileRewriter.Rewrite(file, plan.Hosts);
+        Assert.DoesNotContain(" " + host + "\r\n", System.Text.Encoding.Latin1.GetString(open));
+        Send(new(Op.Relock, s.Id));
+        Assert.True(s.Effective.Blocks(host + "/feed"));
+        Assert.Equal(file, HostsFileRewriter.Rewrite(open, EnforcementPlan.From([s.Effective]).Hosts));
     }
 
     [Theory]
@@ -83,9 +83,9 @@ public class CoreTests
     [InlineData(45)]
     public void TargetedPass(int minutes)
     {
-        var s = Start(new(600,Pass:new(minutes)));
-        var activate = new Request(Op.ActivatePass,s.Id,Items:["app:telegram.exe","web.telegram.org"]);
-        Send(new(Op.PreparePass,s.Id));
+        var s = Start(new(600, Pass: new(minutes)));
+        var activate = new Request(Op.ActivatePass, s.Id, Items: ["app:telegram.exe", "web.telegram.org"]);
+        Send(new(Op.PreparePass, s.Id));
         Assert.Throws<InvalidOperationException>(() => Send(activate));
         Tick(10);
         Send(activate);
@@ -94,111 +94,115 @@ public class CoreTests
         Assert.False(s.Effective.Blocks("web.telegram.org"));
         Assert.True(s.Effective.Blocks("twitter.com"));
         Assert.Contains("x.com", plan.Hosts);
-        Assert.DoesNotContain(plan.Apps,x=>x.Name=="Telegram.exe");
-        Tick(minutes*60 - 1,-8);
-        Assert.Equal(1,s.Bank);
+        Assert.DoesNotContain(plan.Apps, x => x.Name == "Telegram.exe");
+        Tick(minutes * 60 - 1, -8);
+        Assert.Equal(1, s.Bank);
         Tick(1);
         Assert.True(s.Effective.Blocks("web.telegram.org"));
-        Assert.Contains(s.Effective.Apps,x=>x.Name=="Telegram.exe");
+        Assert.Contains(s.Effective.Apps, x => x.Name == "Telegram.exe");
         Assert.Throws<InvalidOperationException>(() => Send(activate));
     }
 
     [Fact]
     public void SplitNetFocusUsesMonotonicCooldown()
     {
-        var s = Start(new(600,Pass:new(30,2,60,false,true)));
-        var activate = new Request(Op.ActivatePass,s.Id,Items:["x.com"]);
+        var s = Start(new(600, Pass: new(30, 2, 60, false, true)));
+        var activate = new Request(Op.ActivatePass, s.Id, Items: ["x.com"]);
         Send(activate);
         Tick(480);
-        Send(new(Op.Relock,s.Id));
-        Assert.Equal(1320,s.Bank);
-        Assert.Equal(36000,s.Remaining);
-        Tick(3599,5);
+        Send(new(Op.Relock, s.Id));
+        Assert.Equal(1320, s.Bank);
+        Assert.Equal(36000, s.Remaining);
+        Tick(3599, 5);
         Assert.Throws<InvalidOperationException>(() => Send(activate));
         Tick(1);
         Send(activate);
         Tick(1325);
         Assert.False(s.ActivePass);
-        Assert.Equal(32395,s.Remaining);
+        Assert.Equal(32395, s.Remaining);
     }
 
     [Fact]
     public void RebootAndRoundTrip()
     {
-        var s = Start(new(Pass:new(15,Guard:false)));
-        Send(new(Op.ActivatePass,s.Id,Items:["x.com"]));
+        var s = Start(new(Pass: new(15, Guard: false)));
+        Send(new(Op.ActivatePass, s.Id, Items: ["x.com"]));
         Tick(32);
         var copy = PipeProtocol.Copy(state);
         LockTimerStateMachine.Advance(copy, 500000, "newboot", Now.AddDays(2));
-        Assert.Equal(3568,copy.Sessions.Single().Remaining);
-        Assert.Equal(0,copy.Sessions.Single().Bank);
+        Assert.Equal(3568, copy.Sessions.Single().Remaining);
+        Assert.Equal(0, copy.Sessions.Single().Bank);
     }
 
     [Fact]
     public void EmergencyRequiresBothSteps()
     {
-        var s = Start(new(Emergency:true, Tier:Tier.Heavy));
-        Send(new(Op.Challenge,s.Id));
-        Assert.Equal(120,s.Challenge!.Length);
-        Send(new(Op.Answer,s.Id,Text:s.Challenge));
+        var s = Start(new(Emergency: true, Tier: Tier.Heavy));
+        Send(new(Op.Challenge, s.Id));
+        Assert.Equal(120, s.Challenge!.Length);
+        Send(new(Op.Answer, s.Id, Text: s.Challenge));
         Tick(299);
-        Assert.Throws<InvalidOperationException>(()=>Send(new(Op.Escape,s.Id)));
+        Assert.Throws<InvalidOperationException>(() => Send(new(Op.Escape, s.Id)));
         Tick(1);
-        Send(new(Op.Escape,s.Id));
+        Send(new(Op.Escape, s.Id));
         Assert.Empty(state.Sessions);
     }
 
     [Fact]
     public void PresetsAndPolicy()
     {
-        Assert.Equal(10,BuiltInPresets.Social.Length);
-        Assert.Equal(11,BuiltInPresets.All.Length);
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="Facebook");
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="TikTok");
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="Reddit");
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="Snapchat");
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="LinkedIn");
-        Assert.Contains(BuiltInPresets.All, p => p.Name=="Shopping");
+        Assert.Equal(10, BuiltInPresets.Social.Length);
+        Assert.Equal(11, BuiltInPresets.All.Length);
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "Facebook");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "TikTok");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "Reddit");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "Snapchat");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "LinkedIn");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "Shopping");
         Assert.Contains("amazon.com", BuiltInPresets.Shopping.Sites);
-        Assert.Contains(BuiltInPresets.Shopping.Apps, a => a.Name=="WindowsShoppingApp.exe");
-        var shop = new BlockProfile { Sites=BuiltInPresets.Shopping.Sites }.Normalize();
+        Assert.Contains(BuiltInPresets.Shopping.Apps, a => a.Name == "WindowsShoppingApp.exe");
+        var shop = new BlockProfile { Sites = BuiltInPresets.Shopping.Sites }.Normalize();
         Assert.True(shop.Blocks("www.amazon.com/gp/cart"));
         Assert.True(shop.Blocks("www.temu.com"));
         Assert.False(shop.Blocks("github.com"));
         var shorts = BuiltInPresets.All[2];
         Assert.Empty(shorts.Apps);
-        var p = new BlockProfile { Sites=shorts.Sites }.Normalize();
+        var p = new BlockProfile { Sites = shorts.Sites }.Normalize();
         var plan = EnforcementPlan.From([p]);
         Assert.Empty(plan.Hosts);
-        Assert.Contains("youtube.com/shorts",plan.Block);
-        Assert.Equal("*://*.youtube.com/shorts*",DomainNormalizer.Firefox(plan.Block[0]));
+        Assert.Contains("youtube.com/shorts", plan.Block);
+        Assert.Equal("*://*.youtube.com/shorts*", DomainNormalizer.Firefox(plan.Block[0]));
         Assert.False(p.Blocks("youtube.com/watch?v=1"));
         Assert.True(p.Blocks("m.youtube.com/shorts/123"));
         Assert.False(p.Blocks("notyoutube.com/shorts"));
         var study = EnforcementPlan.From([state.Profiles[3]]);
-        Assert.Contains("*",study.Block);
-        Assert.Equal(state.Profiles[3].Exceptions,study.Allow);
+        Assert.Contains("*", study.Block);
+        Assert.Equal(state.Profiles[3].Exceptions, study.Allow);
         foreach (var profile in BuiltInPresets.Seed())
         {
-            Assert.All(BuiltInPresets.Social, preset => Assert.True(preset.Selected(profile), profile.Name+" "+preset.Name));
+            Assert.All(BuiltInPresets.Social, preset => Assert.True(preset.Selected(profile), profile.Name + " " + preset.Name));
             Assert.False(BuiltInPresets.Shopping.Selected(profile));
             Assert.False(profile.Empty);
         }
         var gaming = BuiltInPresets.Seed()[2];
-        Assert.Contains(gaming.Apps, a => a.Name=="Steam.exe");
+        Assert.Contains(gaming.Apps, a => a.Name == "Steam.exe");
         Assert.Contains("netflix.com", gaming.Sites);
         Assert.True(BuiltInPresets.Seed()[3].Study);
-        var legacyGaming = new BlockProfile { Name="Gaming & Entertainment",
-            Apps=[new("Steam.exe"), new("Discord.exe")],
-            Sites=["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"] };
+        var legacyGaming = new BlockProfile
+        {
+            Name = "Gaming & Entertainment",
+            Apps = [new("Steam.exe"), new("Discord.exe")],
+            Sites = ["twitch.tv", "store.steampowered.com", "discord.com", "netflix.com"]
+        };
         Assert.True(BuiltInPresets.Social.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming))));
         Assert.False(BuiltInPresets.Shopping.Selected(BuiltInPresets.UpgradeDefaultPresets(legacyGaming)));
         var customGaming = legacyGaming.Add([new("CustomGame.exe")], []);
         Assert.Same(customGaming, BuiltInPresets.UpgradeDefaultPresets(customGaming));
-        var previousSocial = BuiltInPresets.WithSocial(new() { Name="Deep Work Default" });
-        previousSocial = previousSocial with {
-            Apps=previousSocial.Apps.Where(a => BuiltInPresets.LegacySocial.Any(p => p.Apps.Any(b => b.Key==a.Key))).ToArray(),
-            Sites=previousSocial.Sites.Where(s => BuiltInPresets.LegacySocial.Any(p => p.Sites.Contains(s))).ToArray()
+        var previousSocial = BuiltInPresets.WithSocial(new() { Name = "Deep Work Default" });
+        previousSocial = previousSocial with
+        {
+            Apps = previousSocial.Apps.Where(a => BuiltInPresets.LegacySocial.Any(p => p.Apps.Any(b => b.Key == a.Key))).ToArray(),
+            Sites = previousSocial.Sites.Where(s => BuiltInPresets.LegacySocial.Any(p => p.Sites.Contains(s))).ToArray()
         };
         Assert.True(BuiltInPresets.Social.All(p => p.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial))));
         Assert.False(BuiltInPresets.Shopping.Selected(BuiltInPresets.UpgradeDefaultPresets(previousSocial)));
@@ -207,8 +211,8 @@ public class CoreTests
     [Fact]
     public void HandlesExceptions()
     {
-        var p = new BlockProfile { Sites=["reddit.com"], Exceptions=["reddit.com/r/matlab"] }.Normalize();
-        Assert.DoesNotContain("reddit.com",EnforcementPlan.From([p]).Hosts);
+        var p = new BlockProfile { Sites = ["reddit.com"], Exceptions = ["reddit.com/r/matlab"] }.Normalize();
+        Assert.DoesNotContain("reddit.com", EnforcementPlan.From([p]).Hosts);
         Assert.False(p.Blocks("www.reddit.com/r/matlab"));
         Assert.True(p.Blocks("www.reddit.com/r/all"));
     }
@@ -221,7 +225,7 @@ public class CoreTests
     [InlineData("youtube.com/foo/..")]
     [InlineData("*")]
     [InlineData("x.com#foo")]
-    public void RejectMalformed(string name) => Assert.Throws<ArgumentException>(()=>DomainNormalizer.Normalize(name));
+    public void RejectMalformed(string name) => Assert.Throws<ArgumentException>(() => DomainNormalizer.Normalize(name));
 
     [Theory]
     [InlineData("")]
@@ -230,11 +234,11 @@ public class CoreTests
     public void FencedSectionIsReversible(string content)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(content);
-        string[] rules = ["x.com","youtube.com/shorts"];
-        var written = HostsFileRewriter.Rewrite(bytes,rules);
-        Assert.Equal(written, HostsFileRewriter.Rewrite(written,rules));
-        Assert.Equal(bytes, HostsFileRewriter.Rewrite(written,[]));
-        Assert.DoesNotContain("youtube",System.Text.Encoding.UTF8.GetString(written));
+        string[] rules = ["x.com", "youtube.com/shorts"];
+        var written = HostsFileRewriter.Rewrite(bytes, rules);
+        Assert.Equal(written, HostsFileRewriter.Rewrite(written, rules));
+        Assert.Equal(bytes, HostsFileRewriter.Rewrite(written, []));
+        Assert.DoesNotContain("youtube", System.Text.Encoding.UTF8.GetString(written));
     }
 
     [Theory]
@@ -246,26 +250,26 @@ public class CoreTests
     [InlineData("taskmgr.exe")]
     public void ProtectedProcess(string name)
     {
-        Assert.Throws<ArgumentException>(()=>ProcessFingerprintMatcher.Validate(new(name)));
-        Assert.False(ProcessFingerprintMatcher.Matches(new("Telegram.exe"),new(name,Original:"Telegram.exe")));
+        Assert.Throws<ArgumentException>(() => ProcessFingerprintMatcher.Validate(new(name)));
+        Assert.False(ProcessFingerprintMatcher.Matches(new("Telegram.exe"), new(name, Original: "Telegram.exe")));
     }
 
     [Fact]
     public void DetectCopy()
     {
-        AppRule r = new("Telegram.exe",Hash:"abc");
-        Assert.True(ProcessFingerprintMatcher.Matches(r,new("totally_not_telegram.exe",Original:"Telegram.exe")));
-        Assert.True(ProcessFingerprintMatcher.Matches(r,new("renamed.exe",Hash:"ABC")));
+        AppRule r = new("Telegram.exe", Hash: "abc");
+        Assert.True(ProcessFingerprintMatcher.Matches(r, new("totally_not_telegram.exe", Original: "Telegram.exe")));
+        Assert.True(ProcessFingerprintMatcher.Matches(r, new("renamed.exe", Hash: "ABC")));
     }
 
     [Fact]
     public void OvernightScheduleRunsOnce()
     {
         var at = Now.Date.AddHours(23);
-        state.Schedules.Add(new(Guid.NewGuid(),state.Profiles[0].Id,1 << (int)at.DayOfWeek, 1320,120,new()));
-        LockTimerStateMachine.Advance(state,0,"x",at.AddHours(2));
+        state.Schedules.Add(new(Guid.NewGuid(), state.Profiles[0].Id, 1 << (int)at.DayOfWeek, 1320, 120, new()));
+        LockTimerStateMachine.Advance(state, 0, "x", at.AddHours(2));
         Assert.Equal(3600, state.Sessions.Single().Remaining);
-        LockTimerStateMachine.Advance(state,3600000,"x",at.AddHours(2));
+        LockTimerStateMachine.Advance(state, 3600000, "x", at.AddHours(2));
         Assert.Empty(state.Sessions);
     }
 
@@ -273,10 +277,10 @@ public class CoreTests
     public void BudgetLocksUntilMidnight()
     {
         Guid id = state.Profiles[0].Id;
-        Send(new(Op.SaveBudget,Budget:new(Guid.NewGuid(),id,1)));
+        Send(new(Op.SaveBudget, Budget: new(Guid.NewGuid(), id, 1)));
         Tick(0);
-        LockTimerStateMachine.Advance(state,60000,"boot",Now,new HashSet<Guid>{id});
-        Assert.Equal(14*3600,state.Sessions.Single().Remaining);
+        LockTimerStateMachine.Advance(state, 60000, "boot", Now, new HashSet<Guid> { id });
+        Assert.Equal(14 * 3600, state.Sessions.Single().Remaining);
     }
 
     [Fact]

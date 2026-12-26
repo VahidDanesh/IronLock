@@ -18,7 +18,7 @@ internal static class PresetOrder
         }
         foreach (var preset in BuiltInPresets.All)
             if (known.ContainsKey(preset.Name)) ordered.Add(preset);
-        return [..ordered];
+        return [.. ordered];
     }
 
     public static void Save(IEnumerable<Preset> presets)

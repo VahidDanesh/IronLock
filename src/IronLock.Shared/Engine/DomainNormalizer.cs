@@ -40,9 +40,12 @@ public static partial class DomainNormalizer
 
     public static string? Suggest(string rule) => rule.ToLowerInvariant() switch
     {
-        "twitter.com" => "x.com", "x.com" => "twitter.com",
-        "telegram.org" => "t.me", "instagram.com" => "instagr.am",
-        "whatsapp.com" => "wa.me", _ => null
+        "twitter.com" => "x.com",
+        "x.com" => "twitter.com",
+        "telegram.org" => "t.me",
+        "instagram.com" => "instagr.am",
+        "whatsapp.com" => "wa.me",
+        _ => null
     };
 }
 

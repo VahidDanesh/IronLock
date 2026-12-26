@@ -27,7 +27,7 @@ internal sealed class StateRepository : IDisposable
         dir.SetAccessControl(acl);
         using var key = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\IronLock");
         if (key.GetValue("Owner") is not string)
-            key.SetValue("Owner",owner.Value);
+            key.SetValue("Owner", owner.Value);
     }
 
     private static void CheckRoot()
@@ -70,7 +70,8 @@ internal sealed class StateRepository : IDisposable
         }
         db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = data, Pooling = false
+            DataSource = data,
+            Pooling = false
         }.ToString());
         db.Open();
         using var cmd = db.CreateCommand();
@@ -118,8 +119,8 @@ internal sealed class StateRepository : IDisposable
         {
             using var cmd = db.CreateCommand();
             cmd.CommandText = "INSERT OR REPLACE INTO documents(id,body) VALUES($key,$body)";
-            cmd.Parameters.AddWithValue("$key",key);
-            cmd.Parameters.AddWithValue("$body",JsonSerializer.Serialize(data, PipeProtocol.Json));
+            cmd.Parameters.AddWithValue("$key", key);
+            cmd.Parameters.AddWithValue("$body", JsonSerializer.Serialize(data, PipeProtocol.Json));
             cmd.ExecuteNonQuery();
         }
     }

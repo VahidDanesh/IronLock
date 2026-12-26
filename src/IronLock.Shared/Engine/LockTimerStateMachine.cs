@@ -34,9 +34,17 @@ public static class LockTimerStateMachine
         int requested = Validate(options);
         Require(!profile.Empty, "Choose at least one app or website.");
         int duration = seconds ?? requested;
-        var s = new LockSession { Profile = profile, Duration = duration, Remaining = duration,
-            Tier = options.Tier, Emergency = options.Emergency, Source = source,
-            Pass = options.Pass ?? new(), Bank = (options.Pass?.Minutes ?? 0) * 60 };
+        var s = new LockSession
+        {
+            Profile = profile,
+            Duration = duration,
+            Remaining = duration,
+            Tier = options.Tier,
+            Emergency = options.Emergency,
+            Source = source,
+            Pass = options.Pass ?? new(),
+            Bank = (options.Pass?.Minutes ?? 0) * 60
+        };
         state.Sessions.Add(s);
         state.Log(now, $"{profile.Name} · {s.Tier} lock started");
     }
@@ -59,7 +67,7 @@ public static class LockTimerStateMachine
             case Op.SaveProfile:
                 var p = request.Profile!.Normalize();
                 CheckEditable(state, p.Id, now);
-                Require(!p.Empty || !(state.Schedules.Any(x=>x.ProfileId==p.Id) || state.Budgets.Any(x=>x.ProfileId==p.Id)),
+                Require(!p.Empty || !(state.Schedules.Any(x => x.ProfileId == p.Id) || state.Budgets.Any(x => x.ProfileId == p.Id)),
                     "A scheduled or budgeted profile needs at least one rule.");
                 Require(!state.Profiles.Any(x => x.Id != p.Id && x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)),
                     "That profile name is in use.");
@@ -122,10 +130,10 @@ public static class LockTimerStateMachine
                 break;
         }
         // Reserve list capacity for automatic starts as well as current sessions.
-        var pending = state.Schedules.Select(x=>x.ProfileId).Concat(state.Budgets.Select(x=>x.ProfileId)).ToHashSet();
-        var all = state.Sessions.Select(x=>x.Profile).Concat(state.Profiles.Where(p=>pending.Contains(p.Id))).ToArray();
-        if (all.SelectMany(p=>p.Sites).Distinct().Count() + (all.Any(p=>p.Study)?1:0) > 1000 ||
-            all.SelectMany(p=>p.Exceptions).Distinct().Count() > 1000)
+        var pending = state.Schedules.Select(x => x.ProfileId).Concat(state.Budgets.Select(x => x.ProfileId)).ToHashSet();
+        var all = state.Sessions.Select(x => x.Profile).Concat(state.Profiles.Where(p => pending.Contains(p.Id))).ToArray();
+        if (all.SelectMany(p => p.Sites).Distinct().Count() + (all.Any(p => p.Study) ? 1 : 0) > 1000 ||
+            all.SelectMany(p => p.Exceptions).Distinct().Count() > 1000)
             throw new InvalidOperationException("Active and automatic locks exceed the browser policy limit.");
         EnforcementPlan.From(state.Sessions.Select(x => x.Effective));
     }

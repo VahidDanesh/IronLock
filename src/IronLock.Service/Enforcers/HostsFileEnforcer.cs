@@ -5,7 +5,7 @@ namespace IronLock.Service;
 
 internal sealed class HostsFileEnforcer : IDisposable
 {
-    private static readonly string FilePath = Path.Combine(Environment.SystemDirectory,@"drivers\etc\hosts");
+    private static readonly string FilePath = Path.Combine(Environment.SystemDirectory, @"drivers\etc\hosts");
     private readonly FileSystemWatcher watch = new(Path.GetDirectoryName(FilePath)!, "hosts");
     private readonly StateRepository repo;
     private bool managed;
@@ -26,7 +26,7 @@ internal sealed class HostsFileEnforcer : IDisposable
         watch.EnableRaisingEvents = true;
     }
 
-    private void Changed(object sender, FileSystemEventArgs e) => Interlocked.Exchange(ref dirty,1);
+    private void Changed(object sender, FileSystemEventArgs e) => Interlocked.Exchange(ref dirty, 1);
 
     public void Apply(string[] hosts)
     {
@@ -39,18 +39,18 @@ internal sealed class HostsFileEnforcer : IDisposable
         {
             if (old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.Start)) >= 0)
                 throw new IOException("An unowned IronLock hosts section already exists.");
-            repo.Save("hosts-managed",true);
+            repo.Save("hosts-managed", true);
             managed = true;
         }
-        var bytes = HostsFileRewriter.Rewrite(old,hosts);
+        var bytes = HostsFileRewriter.Rewrite(old, hosts);
         if (!old.AsSpan().SequenceEqual(bytes))
         {
-            Replace(FilePath,exists,old,bytes);
+            Replace(FilePath, exists, old, bytes);
             DnsFlushResolverCache();
         }
         if (hosts.Length == 0)
         {
-            repo.Save("hosts-managed",false);
+            repo.Save("hosts-managed", false);
             managed = false;
         }
     }
@@ -73,10 +73,10 @@ internal sealed class HostsFileEnforcer : IDisposable
                     throw new IOException("Refusing to replace a redirected hosts file.");
                 if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(old))
                     throw new IOException("Concurrent hosts update. Retrying.");
-                Commit(temp,path,original);
+                Commit(temp, path, original);
                 new FileInfo(path).SetAccessControl(security);
             }
-            else File.Move(temp,path);
+            else File.Move(temp, path);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
@@ -87,21 +87,21 @@ internal sealed class HostsFileEnforcer : IDisposable
         // Keep the original DACL and limit the attribute change to the actual swap.
         var backup = temp + ".previous";
         bool readOnly = original.HasFlag(FileAttributes.ReadOnly);
-        if (readOnly) File.SetAttributes(path,original & ~FileAttributes.ReadOnly);
+        if (readOnly) File.SetAttributes(path, original & ~FileAttributes.ReadOnly);
         try
         {
-            File.Replace(temp,path,backup);
+            File.Replace(temp, path, backup);
         }
         catch
         {
-            if (!File.Exists(path) && File.Exists(backup)) File.Move(backup,path);
+            if (!File.Exists(path) && File.Exists(backup)) File.Move(backup, path);
             throw;
         }
         finally
         {
             var current = File.GetAttributes(path);
             if (!current.HasFlag(FileAttributes.ReparsePoint) && current != original)
-                File.SetAttributes(path,original);
+                File.SetAttributes(path, original);
         }
         File.Delete(backup);
     }

@@ -69,7 +69,7 @@ public static class BuiltInPresets
         if (!LegacyWhatsApp.Selected(profile) || profile.Apps.Any(a => a.Key == WhatsAppRoot.Key) ||
             profile.Apps.Length + profile.Sites.Length + profile.Exceptions.Length >= BlockProfile.MaxRules)
             return profile;
-        return profile with { Apps = [..profile.Apps, WhatsAppRoot] };
+        return profile with { Apps = [.. profile.Apps, WhatsAppRoot] };
     }
 
     public static readonly Preset[] LegacySocial =
@@ -106,7 +106,7 @@ public static class BuiltInPresets
             "temu.com", "shein.com", "bestbuy.com", "costco.com", "wayfair.com", "newegg.com",
             "alibaba.com", "homedepot.com", "ikea.com", "macys.com"]);
 
-    public static readonly Preset[] All = [..Social, Shopping];
+    public static readonly Preset[] All = [.. Social, Shopping];
 
     public static BlockProfile SocialDefault() => WithSocial(new() { Name = "Social apps" });
 

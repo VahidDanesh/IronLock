@@ -191,4 +191,95 @@ internal static class PresetReorder
             row.MouseLeave += (_, _) => { if (!moving && !settling) row.Background = Brushes.Transparent; };
         }
     }
+
+    public static void AttachDrop(IReadOnlyList<Border> items, IReadOnlyList<CheckBox> toggles, Action<string[]> save)
+    {
+        var rows = items.ToList();
+        foreach (var row in rows)
+        {
+            row.Cursor = Cursors.SizeAll;
+            row.CornerRadius = new(8);
+        }
+
+        Border? from = null;
+        Point start = default;
+        bool dragging = false, finishing = false;
+
+        bool OnToggle(DependencyObject? source)
+        {
+            while (source != null)
+            {
+                if (toggles.Any(toggle => toggle == source)) return true;
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return false;
+        }
+
+        int Hit(Point screen)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var local = rows[i].PointFromScreen(screen);
+                if (local.X >= 0 && local.Y >= 0 && local.X < rows[i].ActualWidth && local.Y < rows[i].ActualHeight)
+                    return i;
+            }
+            return -1;
+        }
+
+        void Finish(Border row, MouseButtonEventArgs e)
+        {
+            if (finishing || from != row) return;
+            finishing = true;
+            if (row.IsMouseCaptured) row.ReleaseMouseCapture();
+            row.Opacity = 1;
+            row.Background = Brushes.Transparent;
+            bool moved = dragging;
+            dragging = false;
+            Dragging = false;
+            from = null;
+            finishing = false;
+            if (!moved) return;
+            int dest = Hit(row.PointToScreen(e.GetPosition(row)));
+            int src = rows.IndexOf(row);
+            if (dest < 0 || dest == src) return;
+            var item = rows[src];
+            rows.RemoveAt(src);
+            rows.Insert(dest, item);
+            save(rows.Select(entry => (string)entry.Tag!).ToArray());
+        }
+
+        foreach (var row in rows)
+        {
+            row.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (OnToggle(e.OriginalSource as DependencyObject)) return;
+                from = row;
+                start = e.GetPosition(row);
+                dragging = false;
+                row.CaptureMouse();
+            };
+            row.PreviewMouseMove += (_, e) =>
+            {
+                if (from != row || e.LeftButton != MouseButtonState.Pressed) return;
+                var now = e.GetPosition(row);
+                if (!dragging && Math.Abs(now.X - start.X) < 4 && Math.Abs(now.Y - start.Y) < 4) return;
+                dragging = true;
+                Dragging = true;
+                row.Opacity = 0.7;
+                row.Background = Brush("Selected");
+            };
+            row.PreviewMouseLeftButtonUp += (_, e) => Finish(row, e);
+            row.LostMouseCapture += (_, e) =>
+            {
+                if (finishing || from != row) return;
+                row.Opacity = 1;
+                row.Background = Brushes.Transparent;
+                dragging = false;
+                Dragging = false;
+                from = null;
+            };
+            row.MouseEnter += (_, _) => { if (!dragging) row.Background = Brush("Hover"); };
+            row.MouseLeave += (_, _) => { if (!dragging) row.Background = Brushes.Transparent; };
+        }
+    }
 }
