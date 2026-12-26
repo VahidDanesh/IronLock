@@ -8,7 +8,7 @@ IronLock contacts GitHub only when you click **Check for updates** or **Update I
 
 ## What stays on the computer
 
-- Lock profiles, schedules, daily limits and lock history in `%ProgramData%\IronLock`
+- Lock profiles, schedules, daily limits and lock history in `%ProgramData%\IronLock` for a full install, or `%LocalAppData%\IronLock\service` for a this-account install
 - Focus and Break timer sessions that you start in `%LocalAppData%\IronLock\activity.db`
 - Optional usage totals, only after you turn them on
 - Theme and first-run preference files in `%LocalAppData%\IronLock`
@@ -19,8 +19,8 @@ Usage recording is off by default. If you turn it on, IronLock stores daily tota
 
 ## What a lock must observe
 
-While a lock or daily limit is active, the service inspects running processes that belong to the signed-in user so it can close matching apps. The tray may read the current browser address bar to close a blocked tab or to count a daily limit. Those checks stay on the computer.
+While a lock or daily limit is active, IronLock inspects running processes that belong to the signed-in user so it can close matching apps. The tray may read the current browser address bar to close a blocked tab or to count a daily limit. Those checks stay on the computer. A this-account install uses those tab checks for website blocking.
 
 ## Uninstall
 
-Uninstall from Windows Installed apps. That stops the service and restores IronLock-managed hosts and browser policy entries. Timer and optional usage files remain until you delete `%LocalAppData%\IronLock`.
+Uninstall from Windows Installed apps. A full install stops the service and restores IronLock-managed hosts and browser policy entries. A this-account install stops the user worker. Timer and optional usage files remain until you delete `%LocalAppData%\IronLock`.

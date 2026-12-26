@@ -126,8 +126,8 @@ public partial class MainWindow : Window
         online=true;
         Body.IsEnabled=HeaderAction.IsEnabled=true;
         bool ok=string.IsNullOrEmpty(next.Health);
-        dashboard.Update(next,client.Local);
-        ServiceDot.Fill=Brush(client.Local||!ok?"Amber":"Green");
+        dashboard.Update(next,client.Local,client.UserMode);
+        ServiceDot.Fill=Brush(client.Local||client.UserMode||!ok?"Amber":"Green");
         Problem.Text=next.Health;
         Banner.Visibility=ok?Visibility.Collapsed:Visibility.Visible;
         string fingerprint=string.Join('|',state.Sessions.Select(s=>$"{s.Id}{s.ActivePass}{s.EscapeWait==0}{s.Cooldown==0}"));

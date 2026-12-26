@@ -304,13 +304,19 @@ public partial class MainWindow
                 Text("Optional. When on, IronLock stores only app names and website domains on this computer so you can see where time went. Nothing is uploaded.",14,"Dim").Space(b:12),
                 usage)).Space(t:17),
             Surface(Stack(H("Updates").Space(b:10),
-                Text("Updates download from the IronLock GitHub release only after you click. The installer hash is checked before Setup starts. Windows still asks for administrator approval.",14,"Dim").Space(b:12),
+                Text(client.UserMode
+                    ?"Updates download from the IronLock GitHub release only after you click. The installer hash is checked before Setup starts. This-account installs do not need administrator approval."
+                    :"Updates download from the IronLock GitHub release only after you click. The installer hash is checked before Setup starts. Windows still asks for administrator approval.",14,"Dim").Space(b:12),
                 updateText.Space(b:12),update)).Space(t:17),
             Surface(Stack(H("Protection").Space(b:13),Text(client.Local?
             "Simulation runs in memory. Closing the tray clears it. Apps, tabs, policies and hosts stay untouched.":
+            client.UserMode?
+            "This account install closes matching apps and blocked browser tabs while IronLock is running. It does not change the hosts file or machine browser policies.":
             "The Windows service manages timers, browser policies, hosts entries and matching apps. Website changes can affect every user on this PC.",
             14,"Dim"),Text("Keep the tray running for tab checks and daily limits. Browser support and policy refresh times vary. Save work before starting a lock.",14,"Dim").Space(t:12),
-            Text("Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.",14,"Dim").Space(t:12))).Space(t:17),
+            Text(client.UserMode
+                ?"Closing the tray ends this-account protection. Heavy locks can only be extended or tightened. Frozen locks last 24 hours."
+                :"Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.",14,"Dim").Space(t:12))).Space(t:17),
             Surface(Stack(H("Privacy").Space(b:10),
                 Text("IronLock does not collect, upload or sell information from this computer. It has no account or telemetry. The only network use is an update check you start in Settings.",14,"Dim"),
                 Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active. Lock rules stay in a protected local database.",14,"Dim").Space(t:10),

@@ -9,6 +9,7 @@ namespace IronLock.Service;
 internal sealed class StateRepository : IDisposable
 {
     private static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "IronLock");
+    internal static readonly string UserRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IronLock", "service");
     private readonly SqliteConnection db;
     public readonly string Boot;
 
@@ -49,9 +50,17 @@ internal sealed class StateRepository : IDisposable
         }
     }
 
-    public StateRepository(bool simulation)
+    public StateRepository(bool simulation, bool userMode = false)
     {
+        string data = simulation ? ":memory:" : Path.Combine(userMode ? UserRoot : Root, "state.db");
         if (simulation) Boot = "simulation";
+        else if (userMode)
+        {
+            Directory.CreateDirectory(UserRoot);
+            using var key = Registry.CurrentUser.CreateSubKey(@"SOFTWARE\IronLock\Boot", true, RegistryOptions.Volatile);
+            Boot = (string?)key.GetValue("Id") ?? Guid.NewGuid().ToString();
+            key.SetValue("Id", Boot);
+        }
         else
         {
             CheckRoot();
@@ -61,7 +70,7 @@ internal sealed class StateRepository : IDisposable
         }
         db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = simulation ? ":memory:" : Path.Combine(Root, "state.db"), Pooling = false
+            DataSource = data, Pooling = false
         }.ToString());
         db.Open();
         using var cmd = db.CreateCommand();

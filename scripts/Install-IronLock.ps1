@@ -28,5 +28,5 @@ if (-not $SkipHashCheck) {
     }
     Write-Host "SHA-256 matches $actual"
 }
-Write-Host "Starting the installer. Approve the administrator prompt if Windows asks."
+Write-Host "Starting the installer. Choose Full protection or This account only."
 Start-Process -FilePath $installer -ArgumentList '/TASKS="tray,desktopicon"' -Wait

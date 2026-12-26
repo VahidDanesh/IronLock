@@ -63,7 +63,9 @@ internal static class AppUpdate
     {
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer)
         {
-            Arguments = "/SILENT /NORESTART /CLOSEAPPLICATIONS",
+            Arguments = InstallMode.User
+                ? "/CURRENTUSER /MODE=user /SILENT /NORESTART /CLOSEAPPLICATIONS"
+                : "/ALLUSERS /MODE=full /SILENT /NORESTART /CLOSEAPPLICATIONS",
             UseShellExecute = true
         });
     }

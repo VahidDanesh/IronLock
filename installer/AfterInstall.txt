@@ -1,6 +1,6 @@
 IronLock is installed.
 
-Open IronLock from the desktop, Start menu, or tray. Check that the sidebar says Service active.
+Open IronLock from the desktop, Start menu, or tray. Full protection shows Service active. This-account protection shows This account. Keep the tray running for this-account installs.
 
 Focus, Gaming & Entertainment, and Strict Study Allowlist start with the social media presets on. Shopping starts off. Turn a preset on or off if you want a different set, then try a short Standard lock.
 
