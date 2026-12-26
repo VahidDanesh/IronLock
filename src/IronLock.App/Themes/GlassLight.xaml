@@ -1,15 +1,15 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="Base" Color="#FFF5F5F5"/>
-  <SolidColorBrush x:Key="Rail" Color="#FFEFEFEF"/>
+  <SolidColorBrush x:Key="Base" Color="#FFF4F7F8"/>
+  <SolidColorBrush x:Key="Rail" Color="#FFEEF3F4"/>
   <SolidColorBrush x:Key="Card" Color="#FFFFFFFF"/>
-  <SolidColorBrush x:Key="Line" Color="#FFE5E5E5"/>
-  <SolidColorBrush x:Key="Input" Color="#FFF7F7F7"/>
+  <SolidColorBrush x:Key="Line" Color="#FFD7E2E6"/>
+  <SolidColorBrush x:Key="Input" Color="#FFF7FBFC"/>
   <SolidColorBrush x:Key="Ink" Color="#FF171717"/>
   <SolidColorBrush x:Key="Dim" Color="#FF5F5F5F"/>
   <SolidColorBrush x:Key="Muted" Color="#FF8A8A8A"/>
-  <SolidColorBrush x:Key="Hover" Color="#FFEBEBEB"/>
-  <SolidColorBrush x:Key="Selected" Color="#FFE8E8E8"/>
-  <SolidColorBrush x:Key="Accent" Color="#FF171717"/>
+  <SolidColorBrush x:Key="Hover" Color="#FFEEF4F6"/>
+  <SolidColorBrush x:Key="Selected" Color="#FFE4F0F3"/>
+  <SolidColorBrush x:Key="Accent" Color="#FF1F6F80"/>
   <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFFFF"/>
   <SolidColorBrush x:Key="Green" Color="#FF1F7A4D"/>
   <SolidColorBrush x:Key="Amber" Color="#FF8A5A12"/>
@@ -17,6 +17,6 @@
   <SolidColorBrush x:Key="Float" Color="#FFFFFFFF"/>
   <SolidColorBrush x:Key="Glow" Color="#00000000"/>
   <SolidColorBrush x:Key="Specular" Color="#00000000"/>
-  <SolidColorBrush x:Key="Rim" Color="#FFE5E5E5"/>
-  <SolidColorBrush x:Key="Primary" Color="#FF171717"/>
+  <SolidColorBrush x:Key="Rim" Color="#FFD7E2E6"/>
+  <SolidColorBrush x:Key="Primary" Color="#FF1F6F80"/>
 </ResourceDictionary>

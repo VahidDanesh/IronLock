@@ -13,17 +13,19 @@ public partial class App : Application
     private PipeClientService? client;
     private MainWindow? desktop;
     private static string Preferences => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IronLock","theme.txt");
-    public static bool Light { get; private set; }
+    public static string ThemeName { get; private set; } = "dark";
+    public static bool Light => ThemeName == "light";
 
-    public static void Theme(bool light,bool save = true)
+    public static void Theme(string name,bool save = true)
     {
-        Light = light;
-        Current.Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"Themes/Glass{(light?"Light":"Dark")}.xaml",UriKind.Relative) };
+        ThemeName = name is "light" or "ocean" ? name : "dark";
+        string file = ThemeName switch { "light" => "Light", "ocean" => "Ocean", _ => "Dark" };
+        Current.Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"Themes/Glass{file}.xaml",UriKind.Relative) };
         foreach (Window w in Current.Windows) DwmGlassHelper.Apply(w,w != Current.MainWindow);
         if (save)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Preferences)!);
-            File.WriteAllText(Preferences,light?"light":"dark");
+            File.WriteAllText(Preferences,ThemeName);
         }
     }
 
@@ -37,7 +39,7 @@ public partial class App : Application
         if (!first) { reopen.Set(); Shutdown(); return; }
         try
         {
-            if (!test && File.Exists(Preferences) && File.ReadAllText(Preferences) == "light") Theme(true,false);
+            if (!test && File.Exists(Preferences)) Theme(File.ReadAllText(Preferences).Trim(),false);
             client = new(local);
             var main = desktop = new MainWindow(client,test);
             MainWindow = main;

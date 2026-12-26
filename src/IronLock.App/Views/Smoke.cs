@@ -102,7 +102,7 @@ public partial class MainWindow
                 throw new Exception("Timer changed the active lock.");
             try { await client.Send(new(Op.Cancel,s.Id,Text:"CANCEL")); throw new Exception("Heavy cancellation accepted after a break."); }
             catch (InvalidOperationException) { }
-            App.Theme(true,false); Navigate(0);
+            App.Theme("light",false); Navigate(0);
             await Render("light");
             Application.Current.Shutdown(0);
         }
@@ -330,7 +330,7 @@ public partial class MainWindow
         search.Clear();
         Children<ComboBox>(Body).Single().SelectedIndex=1;
         await Until(()=>usageView.Report.Apps.Length==0);
-        App.Theme(true,false);
+        App.Theme("light",false);
         Width=MinWidth;
         Height=MinHeight;
         Navigate(TimerPage);
@@ -361,7 +361,7 @@ public partial class MainWindow
                 dialog=OwnedWindows.Cast<Window>().Single();
                 if(Children<DurationInput>(dialog).Single().Seconds!=2220)
                     throw new Exception("Custom time was lost in the confirmation dialog.");
-                Children<ComboBox>(dialog).Single(x=>x.Name=="LockStrength").SelectedIndex=0;
+                Children<Button>(dialog).Single(x=>x.Name=="LockStrength").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Children<Button>(dialog).Single(x=>x.Name=="ConfirmLock").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 for(int i=0;i<100 && dialog.IsVisible;i++) await Task.Delay(50);
                 if(dialog.IsVisible) throw new Exception("Could not confirm the duration.");

@@ -84,26 +84,57 @@ public partial class MainWindow
             content.Children.Add(Columns(12,Stack(Label("From"),begin),Stack(Label("To"),finish)).Space(t:6,b:14));
             content.Children.Add(protect.Space(b:14));
         }
-        else
+        var chips=new Dictionary<int,Button>();
+        if(!weekly)
         {
             content.Children.Add(Label("How long"));
             content.Children.Add(duration);
-            var preview=Text("",13,"Dim").Space(t:6,b:12);
+            foreach(var (label,m) in new (string,int)[]{("30 min",30),("1 hr",60),("2 hr",120),("4 hr",240),("10 hr",600)})
+            {
+                var b=Btn(label,()=>duration.Text=m.ToString());
+                b.Padding=new(3,9,3,9);
+                chips.Add(m*60,b);
+            }
+            content.Children.Add(Columns(7,chips.Values.ToArray()).Space(t:8));
+            var preview=Text("",13,"Dim").Space(t:8,b:12);
             void Preview()
             {
                 int value=duration.Seconds;
                 bool useEnd=until.IsChecked==true;
-                preview.Text=useEnd?"Ends at the time below, using 24-hour clock":value==0?"Enter minutes, for example 30, or 1:00:00":
+                preview.Text=useEnd?"Ends at the time below, using 24-hour clock":value==0?"Tap a length, or type minutes such as 30 or 1:00:00":
                     $"Lock duration   {Clock(value)}" + (value>=86400?$"   ·   {value/86400}d {Clock(value%86400)}":"");
                 preview.Foreground=Brush(!useEnd && value==0?"Amber":"Dim");
+                foreach(var (time,b) in chips)
+                {
+                    bool selected=!useEnd && value==time;
+                    b.Background=Brush(selected?"Selected":"Hover");
+                    b.Foreground=Brush(selected?"Ink":"Dim");
+                    b.BorderBrush=Brush(selected?"Accent":"Line");
+                }
             }
             duration.TextChanged+=(_,_)=>Preview();
             until.Click+=(_,_)=>Preview();
             Preview();
             content.Children.Add(preview);
         }
-        var tier=Choice(["Standard, can end after confirmation","Heavy, cannot cancel","Frozen, no cancel and no break"],(int)existing.Tier);
-        tier.Name="LockStrength";
+        int selectedTier=(int)existing.Tier;
+        var tierButtons=new Button[3];
+        string[] tierTitles=["Standard","Heavy","Frozen"];
+        string[] tierHints=["Can end after confirmation","Cannot cancel","No cancel and no break"];
+        for(int i=0;i<3;i++)
+        {
+            int index=i;
+            var hint=Text(tierHints[i],12,"Dim");
+            hint.TextWrapping=TextWrapping.Wrap;
+            var card=new Button
+            {
+                Content=Stack(Text(tierTitles[i],14,"Ink",true),hint.Space(t:3)),
+                HorizontalContentAlignment=HorizontalAlignment.Left,
+                Padding=new(12,10,12,10),
+                Name=i==0?"LockStrength":"LockStrength"+i
+            };
+            tierButtons[i]=card;
+        }
         var emergency=Toggle("Allow emergency challenge and 5-minute wait",existing.Emergency);
         var frozen=Field("",4);
         var warning=Text("",13,"Dim").Space(t:8,b:11);
@@ -126,27 +157,38 @@ public partial class MainWindow
         extra.Visibility=moreOpen?Visibility.Visible:Visibility.Collapsed;
         more.Click+=(_,_)=>extra.Visibility=more.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         content.Children.Add(Label("How strict"));
-        content.Children.Add(tier);
+        content.Children.Add(Stack(tierButtons[0].Space(b:6),tierButtons[1].Space(b:6),tierButtons[2]));
         content.Children.Add(warning);
         content.Children.Add(frozen.Space(b:8));
         content.Children.Add(more.Space(t:4,b:8));
         content.Children.Add(extra);
         void Update()
         {
-            warning.Text=tier.SelectedIndex switch {
+            warning.Text=selectedTier switch {
                 0=>"You can end this lock after a confirmation.",
                 1=>"You can add rules or extend time. You cannot cancel.",
                 _=>"No cancellation or break. Maximum 24 hours. Type LOCK to continue."
             };
-            emergency.Visibility=tier.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
-            frozen.Visibility=tier.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
-            enable.Visibility=tier.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;
-            passPanel.Visibility=tier.SelectedIndex!=2 && enable.IsChecked==true
+            for(int i=0;i<3;i++)
+            {
+                bool on=selectedTier==i;
+                tierButtons[i].Background=Brush(on?"Selected":"Hover");
+                tierButtons[i].BorderBrush=Brush(on?"Accent":"Line");
+            }
+            emergency.Visibility=selectedTier==1?Visibility.Visible:Visibility.Collapsed;
+            frozen.Visibility=selectedTier==2?Visibility.Visible:Visibility.Collapsed;
+            enable.Visibility=selectedTier==2?Visibility.Collapsed:Visibility.Visible;
+            passPanel.Visibility=selectedTier!=2 && enable.IsChecked==true
                 ?Visibility.Visible:Visibility.Collapsed;
             cooldown.IsEnabled=uses.SelectedIndex!=0;
         }
         Update();
-        tier.SelectionChanged+=(_,_)=>Update(); enable.Click+=(_,_)=>Update(); uses.SelectionChanged+=(_,_)=>Update();
+        for(int i=0;i<3;i++)
+        {
+            int index=i;
+            tierButtons[i].Click+=(_,_)=>{selectedTier=index;Update();};
+        }
+        enable.Click+=(_,_)=>Update(); uses.SelectionChanged+=(_,_)=>Update();
         var error=Text("",13,"Red");
         error.Visibility=Visibility.Collapsed;
         var ok=Btn(weekly?"Save schedule":client.Local?"Start simulation":"Start lock",null,true,"\uE72E");
@@ -160,7 +202,7 @@ public partial class MainWindow
             try
             {
                 ok.IsEnabled=false;
-                var level=(Tier)tier.SelectedIndex;
+                var level=(Tier)selectedTier;
                 Allowance? config=enable.IsChecked==true && level!=Tier.Frozen?new(Number(amount,5,120,"Allowance"),uses.SelectedIndex+1,
                     uses.SelectedIndex==0?0:Number(cooldown,0,1440,"Cooldown"),guard.IsChecked==true,net.IsChecked==true):null;
                 int totalSeconds=3600;

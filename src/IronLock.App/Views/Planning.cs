@@ -277,8 +277,16 @@ public partial class MainWindow
 
     private FrameworkElement Settings()
     {
-        var theme=Toggle("Light theme",App.Light);
-        theme.Click+=(_,_)=>{App.Theme(theme.IsChecked==true,!test);Draw();};
+        var themes=new Dictionary<string,Button>();
+        foreach(var (id,label) in new[]{("dark","Dark"),("light","Light"),("ocean","Ocean")})
+        {
+            var b=Btn(label,()=>{App.Theme(id,!test);Draw();});
+            bool on=App.ThemeName==id;
+            b.Background=Brush(on?"Selected":"Hover");
+            b.Foreground=Brush(on?"Ink":"Dim");
+            b.BorderBrush=Brush(on?"Accent":"Line");
+            themes[id]=b;
+        }
         var usage=Toggle("Off",false);
         usage.Name="UsageOptIn";
         void ShowUsage(bool on) { usage.IsChecked=on; usage.Content=on?"On":"Off"; }
@@ -299,7 +307,9 @@ public partial class MainWindow
             if (pendingUpdate?.Newer==true) await InstallUpdate(updateText,update);
             else await CheckForUpdates(updateText,update);
         };
-        return Stack(Surface(Stack(H("Appearance").Space(b:15),theme)),
+        return Stack(Surface(Stack(H("Appearance").Space(b:10),
+            Text("Pick a look. Dark and Ocean stay dim. Light is brighter. All three use teal, green and amber.",13,"Dim").Space(b:12),
+            Columns(8,themes["dark"],themes["light"],themes["ocean"]))),
             Surface(Stack(H("Usage").Space(b:10),
                 Text("Optional. When on, IronLock stores only app names and website domains on this computer so you can see where time went. Nothing is uploaded.",14,"Dim").Space(b:12),
                 usage)).Space(t:17),
