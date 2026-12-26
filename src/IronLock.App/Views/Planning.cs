@@ -278,7 +278,7 @@ public partial class MainWindow
     private FrameworkElement Settings()
     {
         var themes=new Dictionary<string,Button>();
-        foreach(var (id,label) in new[]{("dark","Dark"),("light","Light"),("ocean","Ocean")})
+        foreach(var (id,label) in new[]{("classic","Classic"),("classic-light","Classic light"),("dark","Dark"),("light","Light"),("ocean","Ocean"),("custom","Custom")})
         {
             var b=Btn(label,()=>{App.Theme(id,!test);Draw();});
             bool on=App.ThemeName==id;
@@ -286,6 +286,46 @@ public partial class MainWindow
             b.Foreground=Brush(on?"Ink":"Dim");
             b.BorderBrush=Brush(on?"Accent":"Line");
             themes[id]=b;
+        }
+        var custom=Stack();
+        if(App.ThemeName=="custom")
+        {
+            var darkBase=Btn("Dark base",()=>{App.Custom("dark",App.CustomAccent,!test);Draw();});
+            var lightBase=Btn("Light base",()=>{App.Custom("light",App.CustomAccent,!test);Draw();});
+            bool light=App.CustomBase=="light";
+            darkBase.Background=Brush(light?"Hover":"Selected");
+            lightBase.Background=Brush(light?"Selected":"Hover");
+            darkBase.BorderBrush=Brush(light?"Line":"Accent");
+            lightBase.BorderBrush=Brush(light?"Accent":"Line");
+            var hex=Field(App.CustomAccent,7);
+            hex.Name="CustomAccent";
+            var apply=Btn("Use color",()=>{
+                if(App.NormalizeAccent(hex.Text) is not string next) { Toast("Use a color such as #5EB1C4."); return; }
+                App.Custom(App.CustomBase,next,!test); Draw();
+            });
+            var pick=Btn("Pick a color",()=>{
+                var current=(System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(App.CustomAccent)!;
+                using var dialog=new System.Windows.Forms.ColorDialog
+                {
+                    FullOpen=true,
+                    Color=System.Drawing.Color.FromArgb(current.R,current.G,current.B)
+                };
+                if(dialog.ShowDialog(new ThemeOwner(this))!=System.Windows.Forms.DialogResult.OK) return;
+                App.Custom(App.CustomBase,$"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}",!test);
+                Draw();
+            });
+            var swatches=Wrap(new[]{"#5EB1C4","#3D8BFF","#8B7CFF","#3CB371","#E0B15A","#E57373","#EDEDED","#171717"}.Select(color=>{
+                var chip=Btn("",()=>{App.Custom(App.CustomBase,color,!test);Draw();});
+                chip.Width=34; chip.Height=28; chip.Padding=new(0);
+                chip.Background=Brush(color);
+                chip.BorderBrush=Brush(string.Equals(App.CustomAccent,color,StringComparison.OrdinalIgnoreCase)?"Ink":"Line");
+                chip.ToolTip=color;
+                return (UIElement)chip.Space(r:6,b:6);
+            }).ToArray());
+            custom.Children.Add(Text("Custom uses the original Classic surfaces. Pick a base, then an accent for buttons and highlights.",13,"Dim").Space(t:12,b:10));
+            custom.Children.Add(Columns(8,darkBase,lightBase).Space(b:10));
+            custom.Children.Add(swatches);
+            custom.Children.Add(Columns(8,hex,apply,pick).Space(t:4));
         }
         var usage=Toggle("Off",false);
         usage.Name="UsageOptIn";
@@ -308,8 +348,10 @@ public partial class MainWindow
             else await CheckForUpdates(updateText,update);
         };
         return Stack(Surface(Stack(H("Appearance").Space(b:10),
-            Text("Pick a look. Dark and Ocean stay dim. Light is brighter. All three use teal, green and amber.",13,"Dim").Space(b:12),
-            Columns(8,themes["dark"],themes["light"],themes["ocean"]))),
+            Text("Classic is the original black and white look. Dark, Light, and Ocean use teal. Custom lets you choose a base and accent color.",13,"Dim").Space(b:12),
+            Columns(8,themes["classic"],themes["classic-light"],themes["dark"]).Space(b:8),
+            Columns(8,themes["light"],themes["ocean"],themes["custom"]),
+            custom)),
             Surface(Stack(H("Usage").Space(b:10),
                 Text("Optional. When on, IronLock stores only app names and website domains on this computer so you can see where time went. Nothing is uploaded.",14,"Dim").Space(b:12),
                 usage)).Space(t:17),
@@ -361,4 +403,10 @@ internal sealed class BudgetMeter : Grid
         fill.Width=ActualWidth*remain;
         fill.Background=Brush(remain<=0.1?"Red":remain<=0.25?"Amber":"Accent");
     }
+}
+
+file sealed class ThemeOwner : System.Windows.Forms.IWin32Window
+{
+    public ThemeOwner(Window window) => Handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+    public IntPtr Handle { get; }
 }
