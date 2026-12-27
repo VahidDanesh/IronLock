@@ -74,6 +74,9 @@ public partial class MainWindow
         amount.Width = 140;
         amount.Name = "DailyCapMinutes";
         var chips = Wrap(new[] { 15, 30, 45, 60, 90 }.Select(m => Btn(m + " min", () => _ = SetCap(profile, m), budget.Minutes == m).Space(r: 6, b: 8)).ToArray());
+        var drivers = Text("", 12, "Dim");
+        drivers.Visibility = Visibility.Collapsed;
+        _ = LoadCapDrivers(profile, drivers);
         var body = Stack(
             Pair(Stack(Text(profile.Name, 14, "Ink", true), Text(budget.Minutes + " minutes a day", 13, "Dim").Space(t: 2)),
                 Link("Remove", () =>
@@ -83,11 +86,47 @@ public partial class MainWindow
                 })),
             times[budget.Id].Space(t: 8, b: 6),
             budgetMeters[budget.Id].Space(b: 6),
-            budgetUsed[budget.Id].Space(b: 8),
+            budgetUsed[budget.Id].Space(b: 4),
+            drivers.Space(b: 8),
             chips,
             Text("Or type a different number of minutes", 13, "Dim").Space(b: 6),
             Row(Hint(amount, "Minutes per day").Space(r: 10), Btn("Change cap", () => ApplyTypedCap(profile, amount))));
         return body;
+    }
+
+    private async Task LoadCapDrivers(BlockProfile profile, TextBlock target)
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var report = await activity.Read(db => db.Usage(today, today));
+            if (!report.Enabled)
+            {
+                target.Text = "Turn on Usage recording to see top apps/sites.";
+                target.Visibility = Visibility.Visible;
+                return;
+            }
+            var matching = report.Apps.Where(a => profile.Apps.Any(r => r.Name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)))
+                .Concat(report.Sites.Where(s => profile.Blocks(s.Name)))
+                .OrderByDescending(x => x.Milliseconds)
+                .ToArray();
+            if (matching.Length == 0)
+            {
+                target.Text = "No matching app or site usage recorded today.";
+                target.Visibility = Visibility.Visible;
+                return;
+            }
+            static string Label(UsageRow row)
+            {
+                string name = row.Kind == UsageKind.Application ? ForegroundTarget.AppName(row.Name) : row.Name;
+                string dur = row.Milliseconds is > 0 and < 1000 ? "<1s" : TimerView.Time(row.Milliseconds);
+                return $"{name} {dur}";
+            }
+            target.Text = "Top today: " + string.Join(" · ", matching.Take(3).Select(Label));
+            target.ToolTip = string.Join("\n", matching.Take(10).Select(Label));
+            target.Visibility = Visibility.Visible;
+        }
+        catch (Exception) { }
     }
 
     private FrameworkElement Schedule()
@@ -301,12 +340,13 @@ public partial class MainWindow
         Update();
         var history = Stack(H("Session history"), passes);
         if (state.History.Count == 0) history.Children.Add(Text("Completed locks and allowance notes will appear here.", 14, "Dim"));
-        int historySize = CompactLayout ? 3 : 5;
-        int pages = Math.Max(1, (state.History.Count + historySize - 1) / historySize);
-        if (historyPage >= pages) historyPage = pages - 1;
-        foreach (var log in state.History.Skip(historyPage * historySize).Take(historySize))
-            history.Children.Add(Stack(Line(), Pair(Text(log.Description), Text(log.When.ToString("MMM d   h:mm tt", System.Globalization.CultureInfo.InvariantCulture), 12, "Dim").Space(l: 15)).Space(t: 6, b: 6)));
-        if (pages > 1) history.Children.Add(Pager(historyPage, pages, next => { historyPage = next; Draw(); }).Space(t: 8));
+        else
+        {
+            var historyRows = Stack();
+            foreach (var log in state.History)
+                historyRows.Children.Add(Stack(Line(), Pair(Text(log.Description), Text(log.When.ToString("MMM d   h:mm tt", System.Globalization.CultureInfo.InvariantCulture), 12, "Dim").Space(l: 15)).Space(t: 6, b: 6)));
+            history.Children.Add(InnerScroll(historyRows, CompactLayout ? 170 : 250));
+        }
         PlaceCharts();
         return Stack(values.Space(b: 10), split.Space(b: 10), Surface(history));
     }

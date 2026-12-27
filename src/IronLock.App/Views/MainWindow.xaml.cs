@@ -57,8 +57,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<Guid, AllowanceHudWindow> huds = [];
     private BlockProfile? draft;
     private int section;
-    private int rulesPage;
-    private int historyPage;
+    private string profileSearch = "";
     private bool morePresets;
     private bool compactLayout;
     private const int TimerPage = 4, UsagePage = 5, SettingsPage = 6;
@@ -237,8 +236,7 @@ public partial class MainWindow : Window
     private void Navigate(int index)
     {
         page = index;
-        if (index != 1) { section = 0; rulesPage = 0; }
-        historyPage = 0;
+        if (index != 1) { section = 0; profileSearch = ""; }
         Scroller.ScrollToTop();
         Draw();
     }
@@ -282,7 +280,7 @@ public partial class MainWindow : Window
             2 => Schedule(),
             3 => Analytics(),
             TimerPage => new TimerView(activity),
-            UsagePage => new UsageView(activity, () => Confirm("Clear usage history?",
+            UsagePage => new UsageView(activity, () => state, () => Confirm("Clear usage history?",
                 "Delete all recorded app and website totals on this device? Timer logs, locks and daily limits will stay unchanged.", "Clear history")),
             _ => Settings()
         };
@@ -331,7 +329,7 @@ public partial class MainWindow : Window
             }
             current = next.Id;
             draft = null;
-            rulesPage = 0;
+            profileSearch = "";
             Draw();
         };
         return picker;
@@ -364,7 +362,7 @@ public partial class MainWindow : Window
                 Text("Add the apps and websites you want to lock, then start a short Standard session.", 13, "Dim").Space(t: 6)),
                 Btn("Set up Focus", () => Navigate(1), true)), 16).Space(b: 16));
         var left = Stack(H("Lock timer"));
-        ring = new(s, s?.Remaining ?? 0, morePresets ? (CompactLayout ? 132 : 148) : CompactLayout ? 188 : 248);
+        ring = new(s, s?.Remaining ?? 0, CompactLayout ? 188 : 248);
         var controls = Stack();
         if (s == null)
         {
@@ -414,28 +412,15 @@ public partial class MainWindow : Window
             pass.IsEnabled = s.ActivePass || LockTimerStateMachine.CanUse(state, s, DateTime.Now);
             controls.Children.Add(Pair(Stack(Text("Short break", 14, "Ink", true), allowance), pass));
         }
-        if (morePresets) left.Children.Add(Columns(20, Center(ring), controls));
-        else
-        {
-            left.Children.Add(Center(ring).Space(t: 2, b: 4));
-            left.Children.Add(controls);
-        }
+        left.Children.Add(Center(ring).Space(t: 2, b: 4));
+        left.Children.Add(controls);
 
         var right = Stack(Pair(H("Quick presets"), Link("Edit profile", () => Navigate(1))).Space(b: 9));
         var order = PresetOrder.Load();
-        int visible = morePresets ? order.Length : Math.Min(5, order.Length);
         var presetList = new StackPanel();
-        var presetGrid = new Grid();
-        if (morePresets)
-        {
-            presetGrid.ColumnDefinitions.Add(new());
-            presetGrid.ColumnDefinitions.Add(new() { Width = new(10) });
-            presetGrid.ColumnDefinitions.Add(new());
-            for (int r = 0; r < (visible + 1) / 2; r++) presetGrid.RowDefinitions.Add(new());
-        }
         var presetRows = new List<Border>();
         var presetToggles = new List<CheckBox>();
-        for (int i = 0; i < visible; i++)
+        for (int i = 0; i < order.Length; i++)
         {
             var preset = order[i];
             var source = draft != null && draft.Id == Selected.Id ? draft : p;
@@ -458,78 +443,40 @@ public partial class MainWindow : Window
             };
             var grip = new Border
             {
-                Width = morePresets ? 22 : 28,
-                Height = morePresets ? 28 : 34,
+                Width = 28,
+                Height = 34,
                 Background = Brushes.Transparent,
                 Cursor = Cursors.SizeAll,
                 ToolTip = "Drag to reorder",
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = Glyph("\uE784", morePresets ? 14 : 16, "Dim")
+                Child = Glyph("\uE784", 16, "Dim")
             };
             var caption = preset.Name == "YouTube Shorts" ? "Shorts path only, videos stay open" :
                 preset.Name == "YouTube videos" ? "All videos, Shorts, and youtu.be" :
                 preset.Name == "X / Twitter" ? "App, site, and short links" :
                 preset.Name == "Shopping" ? "Main stores, sites and apps" : "App and website";
             var name = preset.Name + (preset.Name == "YouTube Shorts" ? " only" : "");
-            FrameworkElement item;
-            if (morePresets)
-            {
-                var title = Text(name, 13, "Ink", true);
-                title.TextWrapping = TextWrapping.NoWrap;
-                title.TextTrimming = TextTrimming.None;
-                title.ToolTip = caption;
-                title.VerticalAlignment = VerticalAlignment.Center;
-                item = Row(grip.Space(r: 4), Logo(PresetOrder.LogoIndex(preset), 24).Space(r: 8), title);
-            }
-            else item = Row(grip.Space(r: 8), Logo(PresetOrder.LogoIndex(preset)).Space(r: 12),
+            var item = Row(grip.Space(r: 8), Logo(PresetOrder.LogoIndex(preset)).Space(r: 12),
                 Stack(Text(name, 15, "Ink", true), Text(caption, 13, "Dim").Space(t: 3)));
             var row = new Border
             {
                 Child = Pair(item, toggle),
                 Tag = preset.Name,
-                Padding = morePresets ? new(4, 4, 4, 4) : new(6, 5, 6, 5),
+                Padding = new(6, 5, 6, 5),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.SizeAll
             };
             presetRows.Add(row);
             presetToggles.Add(toggle);
-            if (morePresets)
-            {
-                Grid.SetRow(row, i / 2);
-                Grid.SetColumn(row, (i % 2) * 2);
-                presetGrid.Children.Add(row);
-            }
-            else presetList.Children.Add(row);
+            presetList.Children.Add(row);
         }
-        if (morePresets)
-        {
-            PresetReorder.AttachDrop(presetRows, presetToggles, names =>
-            {
-                PresetOrder.SaveVisible(order, names, visible);
-                Draw();
-            });
-            right.Children.Add(presetGrid);
-        }
-        else
-        {
-            PresetReorder.Attach(presetList, presetRows, presetToggles, names =>
-                PresetOrder.SaveVisible(order, names, visible));
-            right.Children.Add(presetList);
-        }
-        if (order.Length > 5)
-        {
-            right.Children.Add(Line());
-            right.Children.Add(Btn(morePresets ? "Hide extra presets" : $"More presets ({order.Length - 5})", () => { morePresets = !morePresets; Draw(); }).Space(t: 8));
-        }
+        PresetReorder.Attach(presetList, presetRows, presetToggles, names =>
+            PresetOrder.SaveVisible(order, names, order.Length));
+        right.Children.Add(InnerScroll(presetList, CompactLayout ? 248 : 318).Space(b: 6));
         right.Children.Add(Line());
         var rules = draft != null && draft.Id == Selected.Id ? draft : p;
         right.Children.Add(Pair(Text(RuleCounts(rules), 13, "Dim"), Link("Add rules", () => Navigate(1))).Space(t: 12));
-        if (morePresets)
-        {
-            body.Children.Add(Surface(left));
-            body.Children.Add(Surface(right).Space(t: 10));
-        }
-        else body.Children.Add(Columns(18, Surface(left), Surface(right)));
+        body.Children.Add(Columns(18, Surface(left), Surface(right)));
         FrameworkElement? capCard = null;
         if (state.Budgets.Find(b => b.ProfileId == Selected.Id) is { } cap)
         {

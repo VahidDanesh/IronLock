@@ -57,4 +57,25 @@ internal static class PresetOrder
     public static int LogoIndex(Preset preset) =>
         preset.Name == BuiltInPresets.YouTubeVideo.Name ? 2 :
         Array.FindIndex(BuiltInPresets.All, x => x.Name == preset.Name);
+
+    public static int LogoIndexFor(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return -1;
+        string clean = name.Trim().Split('/')[0];
+        if (clean.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) clean = clean[4..];
+        else if (clean.StartsWith("m.", StringComparison.OrdinalIgnoreCase)) clean = clean[2..];
+        else if (clean.StartsWith("web.", StringComparison.OrdinalIgnoreCase)) clean = clean[4..];
+        foreach (var preset in BuiltInPresets.All)
+        {
+            if (preset.Apps.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                return LogoIndex(preset);
+            if (preset.Sites.Any(s =>
+            {
+                string host = s.Split('/')[0];
+                return host.Equals(name, StringComparison.OrdinalIgnoreCase) || host.Equals(clean, StringComparison.OrdinalIgnoreCase);
+            }))
+                return LogoIndex(preset);
+        }
+        return -1;
+    }
 }

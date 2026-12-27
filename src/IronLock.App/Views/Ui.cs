@@ -108,6 +108,26 @@ internal static class Ui
             Padding = new(padding),
             CornerRadius = new(radius)
         };
+    public static ScrollViewer InnerScroll(UIElement content, double maxHeight)
+    {
+        var viewer = new ScrollViewer
+        {
+            Content = content,
+            MaxHeight = maxHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new(0, 0, 6, 0)
+        };
+        viewer.PreviewMouseWheel += (_, e) =>
+        {
+            if (viewer.ScrollableHeight <= 0) return;
+            double next = Math.Clamp(viewer.VerticalOffset - e.Delta * 0.6, 0, viewer.ScrollableHeight);
+            viewer.ScrollToVerticalOffset(next);
+            e.Handled = true;
+        };
+        return viewer;
+    }
+
     public static FrameworkElement Pager(int page, int pages, Action<int> go)
     {
         if (pages <= 1) return new Border { Height = 0, Visibility = Visibility.Collapsed };
@@ -171,6 +191,18 @@ internal static class Ui
         void Sync() => placeholder.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         field.TextChanged += (_, _) => Sync();
         Sync();
+        return box;
+    }
+    public static Grid SearchField(TextBox field, string hint)
+    {
+        field.Padding = new(30, 0, 10, 0);
+        var box = Hint(field, hint);
+        if (box.Children[1] is TextBlock placeholder) placeholder.Margin = new(32, 0, 0, 0);
+        var icon = Glyph("\uE721", 13, "Muted").Space(l: 11);
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.IsHitTestVisible = false;
+        box.Children.Add(icon);
         return box;
     }
     public static string Clock(int total) => $"{total / 3600:D2}:{total % 3600 / 60:D2}:{total % 60:D2}";

@@ -27,7 +27,6 @@ internal sealed class TimerHistoryView
     private LockHistory? lockTimes;
     private DateOnly today, end;
     private int length = 7;
-    private int tablePage;
     private bool showTable;
     private Action<TimerPeriod>? updateBody;
     public Border Panel { get; }
@@ -45,7 +44,6 @@ internal sealed class TimerHistoryView
         {
             length = period.SelectedIndex == 0 ? 7 : 30;
             end = today;
-            tablePage = 0;
             Refresh(true);
         };
         chart = Mode("Chart", false);
@@ -106,7 +104,6 @@ internal sealed class TimerHistoryView
         {
             if (showTable == asTable) return;
             showTable = asTable;
-            tablePage = 0;
             Refresh(true);
         });
         button.Name = "History" + label;
@@ -146,7 +143,6 @@ internal sealed class TimerHistoryView
     {
         end = end.AddDays(days);
         if (end > today) end = today;
-        tablePage = 0;
         Refresh(true);
     }
 
@@ -191,16 +187,13 @@ internal sealed class TimerHistoryView
             row.ColumnDefinitions[0].Width = new GridLength(1.24, GridUnitType.Star);
             return row;
         }
-        int pageSize = 4;
         var days = period.Days.Reverse().ToArray();
-        int pages = Math.Max(1, (days.Length + pageSize - 1) / pageSize);
-        if (tablePage >= pages) tablePage = pages - 1;
-        var visible = days.Skip(tablePage * pageSize).Take(pageSize).ToArray();
         bool compact = CompactWindow(Panel);
-        var rows = Stack(RowOf(Label("Day"), Label("Focus"), Label("Break"), Label(compact ? "Total" : "Timer total"),
-            Label(compact ? "Lock" : "Lock time"), Label("Rate")));
+        var header = RowOf(Label("Day"), Label("Focus"), Label("Break"), Label(compact ? "Total" : "Timer total"),
+            Label(compact ? "Lock" : "Lock time"), Label("Rate"));
+        var rowsHost = Stack();
         var labels = new List<(DateOnly Date, TextBlock Focus, TextBlock Break, TextBlock Total, TextBlock Lock, TextBlock Rate)>();
-        foreach (var day in visible)
+        foreach (var day in days)
         {
             var date = Text(day.Date.ToString(compact ? "MMM d" : "ddd, MMM d", English), 13, day.Date == today ? "Accent" : "Ink", true);
             date.TextWrapping = TextWrapping.NoWrap;
@@ -211,11 +204,10 @@ internal sealed class TimerHistoryView
             var time = Text("", 13, "Ink", true);
             var percent = Text("", 13, "Amber", true);
             labels.Add((day.Date, f, b, sum, time, percent));
-            rows.Children.Add(Line());
-            rows.Children.Add(RowOf(date, f, b, sum, time, percent).Space(t: compact ? 2 : 5, b: compact ? 2 : 5));
+            rowsHost.Children.Add(Line());
+            rowsHost.Children.Add(RowOf(date, f, b, sum, time, percent).Space(t: compact ? 2 : 5, b: compact ? 2 : 5));
         }
-        if (pages > 1) rows.Children.Add(Pager(tablePage, pages, next => { tablePage = next; Refresh(true); }).Space(t: 6));
-        body.Content = rows;
+        body.Content = Stack(header, InnerScroll(rowsHost, compact ? 150 : 210));
         return current =>
         {
             for (int i = 0; i < labels.Count; i++)

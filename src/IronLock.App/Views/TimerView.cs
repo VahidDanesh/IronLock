@@ -22,7 +22,6 @@ internal sealed partial class TimerView : StackPanel
     private readonly TextBlock error = Text("", 13, "Red");
     private bool pending;
     private int page;
-    private int logPage;
     internal TimerReport? Report { get; private set; }
 
     internal TimerView(ActivityTracker tracker)
@@ -47,7 +46,6 @@ internal sealed partial class TimerView : StackPanel
             long? expected = Report?.Active?.Id;
             var snapshot = await tracker.Read(db => edit != null ? edit(db, expected, when) :
                 action.HasValue ? db.Switch(action.Value, expected, when) : db.Timers(index));
-            if (index != page) logPage = 0;
             page = index;
             Report = snapshot;
             Render(snapshot);
@@ -176,16 +174,20 @@ internal sealed partial class TimerView : StackPanel
 
     private static Grid LogColumns(FrameworkElement kind, FrameworkElement category, FrameworkElement start, FrameworkElement stop, FrameworkElement duration)
     {
-        var grid = Columns(10, kind, category, start, stop, duration);
-        grid.ColumnDefinitions[0].Width = new GridLength(76);
-        grid.ColumnDefinitions[2].Width = new GridLength(1.6, GridUnitType.Star);
+        var grid = Columns(8, kind, category, start, stop, duration);
+        grid.ColumnDefinitions[0].Width = new GridLength(60);
+        grid.ColumnDefinitions[2].Width = new GridLength(1.3, GridUnitType.Star);
+        grid.ColumnDefinitions[4].Width = new GridLength(1.25, GridUnitType.Star);
+        grid.ColumnDefinitions[6].Width = new GridLength(1.25, GridUnitType.Star);
+        grid.ColumnDefinitions[8].Width = new GridLength(0.85, GridUnitType.Star);
         duration.HorizontalAlignment = HorizontalAlignment.Right;
         return grid;
     }
 
     private static FrameworkElement Stamp(DateTimeOffset value)
     {
-        var stamp = Text(TimeOf(value), 13, "Ink", true);
+        var stamp = Text(TimeOf(value), 12, "Ink", true);
+        stamp.TextWrapping = TextWrapping.NoWrap;
         stamp.ToolTip = DayOf(value) + "  " + TimeOf(value);
         return stamp;
     }
@@ -223,15 +225,8 @@ internal sealed partial class TimerView : StackPanel
         back.IsEnabled = page > 0;
         next.IsEnabled = report.More;
         var pager = Row(back, Text((page + 1).ToString(), 13, "Dim", true).Space(l: 12, r: 12), next);
-        const int logSize = 1;
-        int logPages = Math.Max(1, (report.Rows.Length + logSize - 1) / logSize);
-        if (logPage >= logPages) logPage = logPages - 1;
-        var visible = report.Rows.Skip(logPage * logSize).Take(logSize).ToArray();
         if (page == 0 && !report.More) pager.Visibility = Visibility.Collapsed;
-        var headerControls = Row();
-        if (logPages > 1) headerControls.Children.Add(Pager(logPage, logPages, target => { logPage = target; Render(report); }).Space(r: 10));
-        headerControls.Children.Add(pager);
-        var log = Stack(Pair(H("Session log"), headerControls).Space(b: 6),
+        var log = Stack(Pair(H("Session log"), pager).Space(b: 6),
             LogColumns(Label("Timer"), Label("Category"), Label("Start"), Label("Stop"), Label(CompactWindow(this) ? "Time" : "Duration")));
         if (report.Rows.Length == 0)
         {
@@ -239,15 +234,20 @@ internal sealed partial class TimerView : StackPanel
             empty.TextWrapping = TextWrapping.NoWrap;
             log.Children.Add(Stack(Line(), Center(empty).Space(t: 8, b: 4)));
         }
-        foreach (var entry in visible)
+        else
         {
-            var accent = entry.Kind == TimerKind.Focus ? "Accent" : "Green";
-            log.Children.Add(Line());
-            log.Children.Add(LogColumns(Tag(entry.Kind.ToString(), accent),
-                CategoryBreakdown.Caption(entry.CategoryId, CategoryName(entry.CategoryId)),
-                Stamp(entry.Start.Local),
-                entry.Stop.HasValue ? Stamp(entry.Stop.Value) : Text("Running", 14, accent, true),
-                Digits(entry, 15, entry.Stop.HasValue ? "Ink" : accent)).Space(t: 5, b: 5));
+            var logRows = Stack();
+            foreach (var entry in report.Rows)
+            {
+                var accent = entry.Kind == TimerKind.Focus ? "Accent" : "Green";
+                logRows.Children.Add(Line());
+                logRows.Children.Add(LogColumns(Tag(entry.Kind.ToString(), accent),
+                    CategoryBreakdown.Caption(entry.CategoryId, CategoryName(entry.CategoryId)),
+                    Stamp(entry.Start.Local),
+                    entry.Stop.HasValue ? Stamp(entry.Stop.Value) : Text("Running", 14, accent, true),
+                    Digits(entry, 15, entry.Stop.HasValue ? "Ink" : accent)).Space(t: 5, b: 5));
+            }
+            log.Children.Add(InnerScroll(logRows, CompactWindow(this) ? 140 : 210));
         }
         Children.Add(Columns(12, history.Panel, Stack(history.Categories.Space(b: 8), Surface(log, 10))));
         UpdateClocks();

@@ -74,8 +74,8 @@ public static class BuiltInPresets
 
     public static readonly Preset[] LegacySocial =
     [
-        new("Telegram", [new("Telegram.exe", Original: "Telegram.exe", Product: "Telegram Desktop"),
-            new("Unigram.exe"), new("Kotatogram.exe")], ["web.telegram.org", "t.me", "telegram.me", "telegram.org"]),
+        new("Telegram", [new("Telegram.exe", Original: "Telegram.exe", Product: "Telegram Desktop")],
+            ["web.telegram.org", "t.me", "telegram.me", "telegram.org"]),
         new("X / Twitter", [new("Twitter.exe"), new("X.exe")],
             ["x.com", "twitter.com", "mobile.twitter.com", "pro.x.com", "tweetdeck.twitter.com", "t.co", "twimg.com"]),
         new("YouTube Shorts", [], ["youtube.com/shorts", "www.youtube.com/shorts", "m.youtube.com/shorts"]),

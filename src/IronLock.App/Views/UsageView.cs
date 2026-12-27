@@ -8,6 +8,7 @@ namespace IronLock.App;
 internal sealed class UsageView : StackPanel
 {
     private readonly ActivityTracker tracker;
+    private readonly Func<State> getState;
     private readonly ComboBox range = Choice(["Today", "Yesterday", "Last 7 days", "Last 30 days", "All time"]);
     private readonly TextBox filter = Field("", 253);
     private readonly Button recording = Btn("Pause");
@@ -17,26 +18,21 @@ internal sealed class UsageView : StackPanel
     private readonly TextBlock status = Text("Loading…", 13, "Dim", true);
     private readonly TextBlock privacy = Text("", 12, "Dim");
     private readonly TextBlock error = Text("", 13, "Red");
-    private const int PageSize = 6;
-    private int appsPage, sitesPage;
+    private const long OneMinuteMs = 60_000;
     private bool busy;
     private Action<ActivityStore>? queuedEdit;
     private int revision;
     internal UsageReport? Report { get; private set; }
 
-    public UsageView(ActivityTracker tracker, Func<bool> confirm)
+    public UsageView(ActivityTracker tracker, Func<State> getState, Func<bool> confirm)
     {
         this.tracker = tracker;
+        this.getState = getState;
         clear = Link("Clear usage", () => { if (confirm()) _ = Refresh(db => db.ClearUsage()); });
         range.Width = 158;
-        range.SelectionChanged += (_, _) => { appsPage = sitesPage = 0; revision++; _ = Refresh(); };
-        filter.TextChanged += (_, _) => { appsPage = sitesPage = 0; Render(); };
-        var search = new Grid();
-        search.Children.Add(filter);
-        var placeholder = Text("Find an app or domain", 13, "Muted").Space(l: 14);
-        placeholder.IsHitTestVisible = false;
-        search.Children.Add(placeholder);
-        filter.TextChanged += (_, _) => placeholder.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        range.SelectionChanged += (_, _) => { revision++; _ = Refresh(); };
+        filter.TextChanged += (_, _) => Render();
+        var search = SearchField(filter, "Find an app or domain");
         recording.IsEnabled = clear.IsEnabled = false;
         recording.Click += (_, _) => { if (Report is { } current) _ = Refresh(db => db.SetEnabled(!current.Enabled)); };
         Children.Add(Pair(search.Space(r: 12), Row(range.Space(r: 18), status.Space(r: 12), recording)).Space(b: 10));
@@ -45,7 +41,12 @@ internal sealed class UsageView : StackPanel
         Children.Add(list);
         Children.Add(Pair(privacy, clear.Space(l: 14)).Space(2, 8, 0, 0));
         pulse.Tick += async (_, _) => { if (IsVisible) await Refresh(); };
-        Loaded += async (_, _) => { pulse.Start(); await Refresh(); };
+        Loaded += async (_, _) =>
+        {
+            pulse.Start();
+            InstalledAppScanner.EnsurePathCache(() => Dispatcher.BeginInvoke(() => { if (IsVisible) Render(); }));
+            await Refresh();
+        };
         Unloaded += (_, _) => pulse.Stop();
     }
 
@@ -112,22 +113,15 @@ internal sealed class UsageView : StackPanel
     private static string Duration(long ms) => ms is > 0 and < 1000 ? "<1s" : TimerView.Time(ms);
     private static Border Badge(UsageRow row, int index)
     {
-        string title = Display(row);
-        int preset = row.Name switch
+        if (row.Kind == UsageKind.Application && InstalledAppScanner.IconFor(InstalledAppScanner.CachedPath(row.Name)) is { } img)
         {
-            "telegram.exe" or "web.telegram.org" => 0,
-            "x.com" or "twitter.com" => 1,
-            "youtube.com" => 2,
-            "whatsapp.exe" or "web.whatsapp.com" => 3,
-            "instagram.com" => 4,
-            "facebook.exe" or "facebook.com" => 5,
-            "tiktok.exe" or "tiktok.com" => 6,
-            "reddit.exe" or "reddit.com" => 7,
-            "snapchat.exe" or "snapchat.com" => 8,
-            "linkedin.exe" or "linkedin.com" => 9,
-            _ => -1
-        };
-        if (preset >= 0) return Logo(preset);
+            var appIcon = Surface(Center(new Image { Source = img, Width = 20, Height = 20 }), 0, "Hover", 8);
+            appIcon.Width = appIcon.Height = 28;
+            return appIcon;
+        }
+        int preset = PresetOrder.LogoIndexFor(row.Name);
+        if (preset >= 0) return Logo(preset, 28);
+        string title = Display(row);
         string accent = index % 3 == 0 ? "Accent" : index % 3 == 1 ? "Green" : "Amber";
         var icon = Surface(Center(Text(title.Length > 0 ?
             System.Globalization.StringInfo.GetNextTextElement(title).ToUpperInvariant() : "?", 16, accent, true)), 0, "Hover", 10);
@@ -141,6 +135,21 @@ internal sealed class UsageView : StackPanel
         list.Content = Columns(16, Group(true, Report.Apps), Group(false, Report.Sites));
     }
 
+    internal static string[] CappedProfilesFor(State state, UsageRow row)
+    {
+        List<string> matches = [];
+        foreach (var b in state.Budgets)
+        {
+            var profile = state.Profiles.Find(p => p.Id == b.ProfileId);
+            if (profile == null) continue;
+            bool hit = row.Kind == UsageKind.Application
+                ? profile.Apps.Any(a => a.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase))
+                : profile.Blocks(row.Name);
+            if (hit) matches.Add(profile.Name);
+        }
+        return [.. matches];
+    }
+
     private Border Group(bool apps, UsageRow[] source)
     {
         string color = apps ? "Accent" : "Green";
@@ -149,43 +158,61 @@ internal sealed class UsageView : StackPanel
             Text(Duration(source.Sum(x => x.Milliseconds)), 22, "Ink", true).Space(t: 6, b: 2),
             Text(apps ? "Total foreground time" : "Time on identifiable domains", 13, "Dim").Space(b: 8));
         string query = filter.Text.Trim();
-        var rows = source.Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        var filtered = source.Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             Display(x).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
-        int maxPage = Math.Max(0, (rows.Length - 1) / PageSize);
-        int page = Math.Min(maxPage, apps ? appsPage : sitesPage);
-        if (rows.Length == 0)
+        if (filtered.Length == 0)
         {
             section.Children.Add(Line());
             section.Children.Add(Text(query.Length > 0 ? "No matches." : Report?.Enabled != true ?
                 "Turn recording on to see local totals. Nothing is uploaded." : apps ?
                 "Open an app to start seeing foreground time here." :
                 "Visit a site in Chrome, Edge, Firefox or another supported browser. The address bar must be accessible.", 14, "Dim").Space(t: 10, b: 10));
+            return Surface(section);
         }
-        foreach (var row in rows.Skip(page * PageSize).Take(PageSize))
+        var rowsPanel = Stack();
+        var stateSnapshot = getState();
+        var major = query.Length > 0 ? filtered : filtered.Where(x => x.Milliseconds >= OneMinuteMs).ToArray();
+        var minor = query.Length > 0 ? [] : filtered.Where(x => x.Milliseconds < OneMinuteMs).ToArray();
+        long minorMs = minor.Sum(x => x.Milliseconds);
+        long maxMs = Math.Max(1, Math.Max(major.Length > 0 ? major[0].Milliseconds : 0, minorMs));
+
+        void AddRow(FrameworkElement badge, string title, string tooltip, long ms, string[] caps)
         {
-            section.Children.Add(Line());
-            var name = Text(Display(row), 14, "Ink", true);
+            rowsPanel.Children.Add(Line());
+            var name = Text(title, 14, "Ink", true);
             name.TextWrapping = TextWrapping.NoWrap;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.ToolTip = row.Name;
+            name.ToolTip = tooltip;
+            var left = Row(name);
+            if (caps.Length > 0)
+            {
+                var capTag = Tag("Cap", "Amber").Space(l: 8);
+                capTag.ToolTip = "Counts toward daily cap: " + string.Join(", ", caps);
+                left.Children.Add(capTag);
+            }
             var rail = new Grid { Height = 4, Background = Brush("Line") };
-            double share = (double)row.Milliseconds / source[0].Milliseconds;
+            double share = Math.Clamp((double)ms / maxMs, 0, 1);
             rail.ColumnDefinitions.Add(new() { Width = new(share, GridUnitType.Star) });
             rail.ColumnDefinitions.Add(new() { Width = new(Math.Max(0, 1 - share), GridUnitType.Star) });
             rail.Children.Add(new Border { Background = Brush(apps ? "Primary" : "Green"), CornerRadius = new(2) });
-            var line = new DockPanel();
-            line.Children.Add(Badge(row, row.Name[0]).Space(r: 10));
-            line.Children.Add(Stack(Pair(name, Text(Duration(row.Milliseconds), 13, "Dim", true).Space(l: 5)), rail.Space(t: 5)));
-            section.Children.Add(line.Space(t: 6, b: 6));
+            var line = new DockPanel { ToolTip = tooltip };
+            line.Children.Add(badge.Space(r: 10));
+            line.Children.Add(Stack(Pair(left, Text(Duration(ms), 13, "Dim", true).Space(l: 5)), rail.Space(t: 5)));
+            rowsPanel.Children.Add(line.Space(t: 6, b: 6));
         }
-        if (maxPage > 0)
+
+        foreach (var row in major)
+            AddRow(Badge(row, row.Name[0]), Display(row), row.Name, row.Milliseconds, CappedProfilesFor(stateSnapshot, row));
+
+        if (minor.Length > 0)
         {
-            void Go(int target) { if (apps) appsPage = target; else sitesPage = target; Render(); }
-            var back = Btn("Previous", () => Go(page - 1));
-            var next = Btn("Next", () => Go(page + 1));
-            back.IsEnabled = page > 0; next.IsEnabled = page < maxPage;
-            section.Children.Add(Center(Row(back, Text($"{page + 1} / {maxPage + 1}", 13, "Dim").Space(l: 12, r: 12), next)).Space(t: 8));
+            var tip = string.Join("\n", minor.Take(20).Select(x => $"{Display(x)}  {Duration(x.Milliseconds)}")) +
+                (minor.Length > 20 ? $"\n… and {minor.Length - 20} more" : "");
+            var icon = Surface(Center(Text("…", 15, "Dim", true)), 0, "Hover", 10);
+            icon.Width = icon.Height = 28;
+            AddRow(icon, $"Others ({minor.Length})", tip, minorMs, []);
         }
+        section.Children.Add(InnerScroll(rowsPanel, 340));
         return Surface(section);
     }
 }

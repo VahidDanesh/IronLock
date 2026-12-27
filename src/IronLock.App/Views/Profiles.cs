@@ -88,11 +88,11 @@ public partial class MainWindow
         string[] labels = [$"Desktop apps, {p.Apps.Length}", $"Websites, {p.Sites.Length}", $"Exceptions, {p.Exceptions.Length}"];
         body.Children.Add(Columns(8, labels.Select((label, i) =>
         {
-            var b = Btn(label, () => { section = i; rulesPage = 0; Draw(); }, i == section);
+            var b = Btn(label, () => { section = i; profileSearch = ""; Draw(); }, i == section);
             return b;
         }).ToArray()).Space(b: 10));
         var panel = Stack();
-        var rows = new List<FrameworkElement>();
+        var entries = new List<(string SearchText, FrameworkElement Row)>();
         if (section == 0)
         {
             panel.Children.Add(Wrap(Btn("+ Running apps", () => Pick(false)).Space(r: 8), Btn("Installed & Store apps", () => Pick(true)).Space(r: 8),
@@ -102,16 +102,21 @@ public partial class MainWindow
                     if (d.ShowDialog(this) == true) _ = AddApp(d.FileName);
                 })).Space(b: 8));
             if (p.Apps.Length == 0) panel.Children.Add(Text("No desktop apps selected. Add a running app, an installed app, or browse to an .exe.", 14, "Dim").Space(t: 10));
+            else InstalledAppScanner.EnsurePathCache(() => Dispatcher.BeginInvoke(() => { if (page == 1 && section == 0) Draw(); }));
             foreach (var a in p.Apps)
             {
-                var badge = InstalledAppScanner.IconFor(a.Path);
-                var icon = badge == null ? (FrameworkElement)Glyph("\uECAA", 18, "Accent") : new Image { Source = badge, Width = 20, Height = 20 };
+                var badge = InstalledAppScanner.IconFor(a.Path ?? InstalledAppScanner.CachedPath(a.Name));
+                int logo = badge == null ? PresetOrder.LogoIndexFor(a.Name) : -1;
+                FrameworkElement icon = badge != null
+                    ? new Image { Source = badge, Width = 20, Height = 20 }
+                    : logo >= 0 ? Logo(logo, 20)
+                    : Glyph("\uECAA", 18, "Accent");
                 var text = Text(a.Path ?? "All matching installations", 12, "Dim").Space(t: 1);
                 text.TextTrimming = TextTrimming.CharacterEllipsis; text.TextWrapping = TextWrapping.NoWrap; text.ToolTip = a.Path;
                 var detail = Pair(Stack(Text(a.Name, 14, "Ink", true), text), Tag(a.Hash != null ? "This file" : "Any copy"));
                 var line = new DockPanel();
                 line.Children.Add(icon.Space(r: 10)); line.Children.Add(detail);
-                rows.Add(RuleRow(line, locked, () => { draft = (draft ?? p) with { Apps = p.Apps.Except([a]).ToArray() }; Draw(); }, morePresets));
+                entries.Add((a.Name + " " + (a.Path ?? ""), RuleRow(line, locked, () => { draft = (draft ?? p) with { Apps = p.Apps.Except([a]).ToArray() }; Draw(); }, morePresets)));
             }
         }
         else
@@ -162,20 +167,45 @@ public partial class MainWindow
             foreach (string url in urls)
             {
                 var tag = Tag(url.Contains('/') ? "Path only" : "Full domain", url.Contains('/') ? "Green" : "Accent");
-                rows.Add(RuleRow(Pair(Row(Glyph("\uE774", 15, "Dim").Space(r: 12), Text(url)), tag), locked, () =>
+                int logo = PresetOrder.LogoIndexFor(url);
+                FrameworkElement siteIcon = logo >= 0 ? Logo(logo, 20) : Glyph("\uE774", 16, "Dim");
+                entries.Add((url, RuleRow(Pair(Row(siteIcon.Space(r: 10), Text(url)), tag), locked, () =>
                 {
                     draft = exceptions ? (draft ?? p) with { Exceptions = p.Exceptions.Except([url]).ToArray() } :
                         (draft ?? p) with { Sites = p.Sites.Except([url]).ToArray() };
                     Draw();
-                }, morePresets));
+                }, morePresets)));
             }
         }
-        int pageSize = CompactLayout ? 4 : (morePresets ? 6 : 8);
-        int pages = Math.Max(1, (rows.Count + pageSize - 1) / pageSize);
-        if (rulesPage >= pages) rulesPage = pages - 1;
-        if (rulesPage < 0) rulesPage = 0;
-        foreach (var row in rows.Skip(rulesPage * pageSize).Take(pageSize)) panel.Children.Add(row);
-        if (pages > 1) panel.Children.Add(Pager(rulesPage, pages, next => { rulesPage = next; Draw(); }).Space(t: 8));
+        if (entries.Count > 0)
+        {
+            var rowsHost = Stack();
+            var matchCount = Text("", 12, "Dim");
+            matchCount.VerticalAlignment = VerticalAlignment.Center;
+            var searchBox = Field(profileSearch, 128);
+            System.Windows.Automation.AutomationProperties.SetName(searchBox, "Search profile rules");
+            string hint = section == 0 ? "Search apps in this profile" : "Search domains in this profile";
+            void FilterRows()
+            {
+                profileSearch = searchBox.Text;
+                string q = profileSearch.Trim();
+                rowsHost.Children.Clear();
+                int shown = 0;
+                foreach (var entry in entries)
+                {
+                    if (q.Length > 0 && !entry.SearchText.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+                    rowsHost.Children.Add(entry.Row);
+                    shown++;
+                }
+                if (shown == 0)
+                    rowsHost.Children.Add(Text(section == 0 ? "No matching apps in this profile." : "No matching domains in this profile.", 13, "Dim").Space(t: 10, b: 10));
+                matchCount.Text = q.Length > 0 ? $"{shown} of {entries.Count}" : "";
+            }
+            searchBox.TextChanged += (_, _) => FilterRows();
+            panel.Children.Add(Pair(SearchField(searchBox, hint).Space(r: 10), matchCount).Space(t: 2, b: 6));
+            FilterRows();
+            panel.Children.Add(InnerScroll(rowsHost, CompactLayout ? 230 : 340));
+        }
         body.Children.Add(Surface(panel));
         return body;
     }

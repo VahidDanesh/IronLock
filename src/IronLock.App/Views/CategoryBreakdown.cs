@@ -56,19 +56,16 @@ internal sealed class CategoryBreakdown : StackPanel
     }
 
     private readonly int pageSize;
-    private int page;
     private TimerCategory[] labels = [];
     private DateOnly lastEnd;
     private int lastLength;
     private readonly List<Action<CategoryHistory, TimerPeriod>> updateRows = [];
-    private CategoryHistory[] lastData = [];
     private TimerPeriod lastPeriod = TimerHistory.Empty.Ending(DateOnly.FromDateTime(DateTime.Today), 7);
 
     public CategoryBreakdown(int pageSize = 0) { this.pageSize = pageSize; }
 
     public void Update(CategoryHistory[] data, TimerPeriod period)
     {
-        lastData = data;
         lastPeriod = period;
         int length = period.Days.Length;
         var end = period.Days[^1].Date;
@@ -77,7 +74,6 @@ internal sealed class CategoryBreakdown : StackPanel
             lastEnd = end;
             lastLength = length;
             labels = data.Select(c => c.Category).ToArray();
-            page = 0;
             Rebuild();
         }
         Paint(data, period);
@@ -89,19 +85,14 @@ internal sealed class CategoryBreakdown : StackPanel
         updateRows.Clear();
         Children.Add(Pair(H("By category"), Text("Select a category to see daily time", 12, "Dim")).Space(b: 8));
         Children.Add(ColumnsFor(Label("Category"), Label("Focus"), Label("Break")));
-        int size = pageSize > 0 ? pageSize : Math.Max(1, labels.Length);
-        int pages = Math.Max(1, (labels.Length + size - 1) / size);
-        if (page >= pages) page = pages - 1;
-        if (page < 0) page = 0;
-        foreach (var category in labels.Skip(page * size).Take(size)) BuildRow(category, lastPeriod);
-        if (pages > 1) Children.Add(Pager(page, pages, next => { page = next; Rebuild(); Paint(lastData, lastPeriod); }).Space(t: 6));
+        var rowsHost = Stack();
+        foreach (var category in labels) BuildRow(rowsHost, category, lastPeriod);
+        Children.Add(InnerScroll(rowsHost, pageSize > 0 ? pageSize * 44 : 260));
     }
 
     private void Paint(CategoryHistory[] data, TimerPeriod period)
     {
-        int size = pageSize > 0 ? pageSize : Math.Max(1, data.Length);
-        var visible = data.Skip(page * size).Take(size).ToArray();
-        for (int i = 0; i < visible.Length && i < updateRows.Count; i++) updateRows[i](visible[i], period);
+        for (int i = 0; i < data.Length && i < updateRows.Count; i++) updateRows[i](data[i], period);
     }
 
     private static Grid ColumnsFor(FrameworkElement label, params TextBlock[] fields)
@@ -112,7 +103,7 @@ internal sealed class CategoryBreakdown : StackPanel
         return grid;
     }
 
-    private void BuildRow(TimerCategory category, TimerPeriod period)
+    private void BuildRow(StackPanel target, TimerCategory category, TimerPeriod period)
     {
         var detail = Stack();
         detail.Visibility = Visibility.Collapsed;
@@ -138,23 +129,20 @@ internal sealed class CategoryBreakdown : StackPanel
         foreach (var value in new[] { focus, pause, allFocus, allBreak }) value.TextWrapping = TextWrapping.NoWrap;
         allFocus.Visibility = allBreak.Visibility = Visibility.Collapsed;
         focus.Name = "CategoryPeriodFocus" + category.Id;
-        Children.Add(Line());
+        target.Children.Add(Line());
         var periodRow = ColumnsFor(open, focus, pause);
         periodRow.Children.Add(allFocus);
         periodRow.Children.Add(allBreak);
-        Children.Add(periodRow.Space(t: 3, b: 3));
-        Children.Add(detail);
+        target.Children.Add(periodRow.Space(t: 3, b: 3));
+        target.Children.Add(detail);
         var daily = new List<(DateOnly Date, TextBlock Focus, TextBlock Break, ScaleTransform Scale)>();
-        int dayPage = 0;
-        int daySize = 3;
         void BuildDays()
         {
             detail.Children.Clear();
             daily.Clear();
             var days = period.Days.Reverse().ToArray();
-            int pages = Math.Max(1, (days.Length + daySize - 1) / daySize);
-            if (dayPage >= pages) dayPage = pages - 1;
-            foreach (var day in days.Skip(dayPage * daySize).Take(daySize))
+            var daysHost = Stack();
+            foreach (var day in days)
             {
                 var f = Text("", 13, "Accent");
                 var b = Text("", 13, "Green");
@@ -164,11 +152,11 @@ internal sealed class CategoryBreakdown : StackPanel
                 var plot = new Border { ToolTip = "Focus relative to your busiest day in this category", Background = Brush("Line"), CornerRadius = new(3), Child = bar, Height = 7 };
                 var label = Text(day.Date.ToString(CompactWindow(this) ? "MMM d" : "ddd, MMM d", CultureInfo.InvariantCulture), 13, "Dim");
                 label.TextWrapping = TextWrapping.NoWrap;
-                detail.Children.Add(ColumnsFor(label, f, b).Space(t: 4, b: 2));
-                detail.Children.Add(plot.Space(b: 4));
+                daysHost.Children.Add(ColumnsFor(label, f, b).Space(t: 4, b: 2));
+                daysHost.Children.Add(plot.Space(b: 4));
                 daily.Add((day.Date, f, b, scale));
             }
-            if (pages > 1) detail.Children.Add(Pager(dayPage, pages, next => { dayPage = next; BuildDays(); DrawDays(); }).Space(t: 4));
+            detail.Children.Add(InnerScroll(daysHost, 140));
         }
         CategoryHistory? last = null;
         void DrawDays()

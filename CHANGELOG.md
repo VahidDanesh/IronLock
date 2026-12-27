@@ -4,6 +4,17 @@ All notable changes to IronLock are documented here. Unreleased changes stay und
 
 ## Unreleased
 
+## 1.13.0 - 2026-12-27
+
+- Replaced `Previous / Next` list pagination with inner scrollbars across Usage, Profiles, Analytics, Timer, Timer history, Category breakdown, and Dashboard Quick presets.
+- Added live search inside Profiles (`Desktop apps`, `Websites`, `Exceptions`).
+- Grouped `< 60 s` Usage entries into an `Others` row (search still checks all items).
+- Added `Cap` badges in Usage and top today drivers on Schedule daily cap cards (from local Usage totals).
+- Added search icons to Profiles and Usage search fields, real/preset app icons in Profiles and Usage, and an inner scrollbar on Dashboard Quick presets (replacing the show/hide toggle).
+- Fixed Quick presets drag-reorder stuttering by animating only affected rows from their current position, removing `DropShadowEffect`, and adding edge auto-scroll when dragging inside the list.
+- Added offline preset brand logos to Profiles **Websites** and **Exceptions** rows (including path rules).
+- Removed unofficial Telegram clients (`Unigram.exe`, `Kotatogram.exe`) from the Telegram preset.
+
 ## 1.12.0 - 2026-12-27
 
 - Added **YouTube videos** preset (off by default, placed immediately after **YouTube Shorts only**) blocking `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `youtu.be`.

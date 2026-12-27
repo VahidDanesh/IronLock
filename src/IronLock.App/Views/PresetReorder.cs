@@ -2,7 +2,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using static IronLock.App.Ui;
 
 namespace IronLock.App;
@@ -17,29 +16,57 @@ internal static class PresetReorder
         foreach (var row in rows)
         {
             row.RenderTransform = new TranslateTransform();
+            row.BorderThickness = new(1);
+            row.BorderBrush = Brushes.Transparent;
             row.Cursor = Cursors.SizeAll;
             row.CornerRadius = new(8);
         }
         list.Background = Brushes.Transparent;
         list.ClipToBounds = false;
 
-        int from = -1, slot = -1;
+        int from = -1, dest = -1;
         Point start = default;
-        double[] tops = [], heights = [];
+        double startViewY = 0, startOffset = 0;
+        double[] tops = [], heights = [], targets = [];
         bool tracking = false, moving = false, settling = false;
+        ScrollViewer? scroller = null;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var autoScroll = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+
+        ScrollViewer? FindScroller()
+        {
+            DependencyObject? node = list;
+            while (node != null)
+            {
+                if (node is ScrollViewer sv) return sv;
+                node = VisualTreeHelper.GetParent(node);
+            }
+            return null;
+        }
 
         TranslateTransform Shift(Border row) => (TranslateTransform)row.RenderTransform;
 
-        void Slide(Border row, double y, int ms)
+        void SlideTo(Border row, double y, int ms)
         {
             var shift = Shift(row);
-            shift.BeginAnimation(TranslateTransform.YProperty, null);
-            if (ms <= 0) { shift.Y = y; return; }
-            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(y, TimeSpan.FromMilliseconds(ms))
+            if (ms <= 0)
+            {
+                shift.BeginAnimation(TranslateTransform.YProperty, null);
+                shift.Y = y;
+                return;
+            }
+            double current = shift.Y;
+            if (Math.Abs(current - y) < 0.5)
+            {
+                shift.BeginAnimation(TranslateTransform.YProperty, null);
+                shift.Y = y;
+                return;
+            }
+            var anim = new DoubleAnimation(current, y, TimeSpan.FromMilliseconds(ms))
             {
                 EasingFunction = ease
-            });
+            };
+            shift.BeginAnimation(TranslateTransform.YProperty, anim, HandoffBehavior.SnapshotAndReplace);
         }
 
         void PaintIdle()
@@ -48,46 +75,79 @@ internal static class PresetReorder
             {
                 row.Opacity = 1;
                 row.Background = Brushes.Transparent;
-                row.Effect = null;
+                row.BorderBrush = Brushes.Transparent;
                 Panel.SetZIndex(row, 0);
-                Slide(row, 0, 0);
+                SlideTo(row, 0, 0);
             }
         }
 
-        int SlotAt(double y)
+        int DestAt(double centerY)
         {
-            for (int i = 0; i < tops.Length; i++)
-                if (y < tops[i] + heights[i] / 2) return i;
-            return tops.Length;
-        }
-
-        int Dest(int gap) => Math.Clamp(gap > from ? gap - 1 : gap, 0, rows.Count - 1);
-
-        int NewIndex(int i, int dest)
-        {
-            if (i == from) return dest;
-            if (from < dest && i > from && i <= dest) return i - 1;
-            if (dest < from && i >= dest && i < from) return i + 1;
-            return i;
-        }
-
-        void OpenGap(int gap)
-        {
-            int dest = Dest(gap);
+            int next = 0;
             for (int i = 0; i < rows.Count; i++)
             {
                 if (i == from) continue;
-                Slide(rows[i], tops[NewIndex(i, dest)] - tops[i], 160);
+                if (centerY > tops[i] + heights[i] / 2) next++;
+            }
+            return next;
+        }
+
+        int NewIndex(int i, int target)
+        {
+            if (i == from) return target;
+            if (from < target && i > from && i <= target) return i - 1;
+            if (target < from && i >= target && i < from) return i + 1;
+            return i;
+        }
+
+        void OpenGap(int target)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (i == from) continue;
+                double nextY = tops[NewIndex(i, target)] - tops[i];
+                if (Math.Abs(targets[i] - nextY) < 0.5) continue;
+                targets[i] = nextY;
+                SlideTo(rows[i], nextY, 150);
             }
         }
 
-        void Follow(Point now)
+        double Follow(double delta)
         {
-            double y = now.Y - start.Y;
             double min = tops[0] - tops[from];
             double max = tops[^1] + heights[^1] - heights[from] - tops[from];
-            Slide(rows[from], Math.Clamp(y, min, max), 0);
+            double clamped = Math.Clamp(delta, min, max);
+            SlideTo(rows[from], clamped, 0);
+            return clamped;
         }
+
+        void UpdateDrag(double delta)
+        {
+            double clamped = Follow(delta);
+            int next = DestAt(tops[from] + heights[from] / 2 + clamped);
+            if (next != dest) { dest = next; OpenGap(dest); }
+        }
+
+        double CurrentDelta(Point listPos) => scroller != null
+            ? (Mouse.GetPosition(scroller).Y - startViewY) + (scroller.VerticalOffset - startOffset)
+            : listPos.Y - start.Y;
+
+        autoScroll.Tick += (_, _) =>
+        {
+            if (!moving || scroller == null || scroller.ScrollableHeight <= 0) return;
+            double viewY = Mouse.GetPosition(scroller).Y;
+            const double edge = 44;
+            double step = 0;
+            if (viewY < edge)
+                step = -Math.Ceiling(Math.Clamp((edge - viewY) / edge, 0.15, 1.0) * 10);
+            else if (viewY > scroller.ViewportHeight - edge)
+                step = Math.Ceiling(Math.Clamp((viewY - (scroller.ViewportHeight - edge)) / edge, 0.15, 1.0) * 10);
+            if (step == 0) return;
+            double nextOffset = Math.Clamp(scroller.VerticalOffset + step, 0, scroller.ScrollableHeight);
+            if (Math.Abs(nextOffset - scroller.VerticalOffset) < 0.5) return;
+            scroller.ScrollToVerticalOffset(nextOffset);
+            UpdateDrag((viewY - startViewY) + (nextOffset - startOffset));
+        };
 
         bool OnToggle(DependencyObject? source)
         {
@@ -115,15 +175,18 @@ internal static class PresetReorder
             Dragging = true;
             tops = rows.Select(row => row.TranslatePoint(new Point(0, 0), list).Y).ToArray();
             heights = rows.Select(row => row.ActualHeight).ToArray();
-            slot = from;
+            targets = new double[rows.Count];
+            dest = from;
             var row = rows[from];
             row.Background = Brush("Selected");
-            row.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.4, Color = Colors.Black };
+            row.BorderBrush = Brush("Accent");
             Panel.SetZIndex(row, 10);
+            if (scroller is { ScrollableHeight: > 0 }) autoScroll.Start();
         }
 
         void Finish()
         {
+            autoScroll.Stop();
             if (settling || (!tracking && !moving)) return;
             bool wasMoving = moving;
             tracking = false;
@@ -135,19 +198,29 @@ internal static class PresetReorder
                 from = -1;
                 return;
             }
-            int dest = Dest(slot < 0 ? from : slot);
+            int finalDest = dest < 0 ? from : dest;
+            // Capture each row's exact visual Y before reordering children.
             var visual = rows.Select(row => (row, y: row.TranslatePoint(new Point(0, 0), list).Y)).ToArray();
             var moved = rows[from];
             rows.RemoveAt(from);
-            rows.Insert(dest, moved);
+            rows.Insert(finalDest, moved);
             list.Children.Clear();
-            foreach (var row in rows) list.Children.Add(row);
+            foreach (var row in rows)
+            {
+                SlideTo(row, 0, 0);
+                list.Children.Add(row);
+            }
             list.UpdateLayout();
             foreach (var (row, y) in visual)
-                Slide(row, y - row.TranslatePoint(new Point(0, 0), list).Y, 0);
-            foreach (var row in rows) Slide(row, 0, 180);
+            {
+                double baseY = row.TranslatePoint(new Point(0, 0), list).Y;
+                double offset = y - baseY;
+                if (Math.Abs(offset) < 0.5) continue;
+                SlideTo(row, offset, 0);
+                SlideTo(row, 0, 150);
+            }
             save(rows.Select(row => (string)row.Tag!).ToArray());
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(190) };
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(165) };
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
@@ -156,10 +229,12 @@ internal static class PresetReorder
                 settling = false;
                 Dragging = false;
                 from = -1;
+                dest = -1;
             };
             timer.Start();
         }
 
+        list.Unloaded += (_, _) => autoScroll.Stop();
         list.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (settling || OnToggle(e.OriginalSource as DependencyObject)) return;
@@ -167,6 +242,9 @@ internal static class PresetReorder
             from = Hit(point);
             if (from < 0) return;
             start = point;
+            scroller = FindScroller();
+            startViewY = scroller != null ? e.GetPosition(scroller).Y : 0;
+            startOffset = scroller?.VerticalOffset ?? 0;
             tracking = true;
             moving = false;
             list.CaptureMouse();
@@ -178,9 +256,7 @@ internal static class PresetReorder
             var now = e.GetPosition(list);
             if (!moving && Math.Abs(now.X - start.X) < 4 && Math.Abs(now.Y - start.Y) < 4) return;
             if (!moving) BeginMove();
-            Follow(now);
-            int next = SlotAt(now.Y);
-            if (next != slot) { slot = next; OpenGap(slot); }
+            UpdateDrag(CurrentDelta(now));
         };
         list.PreviewMouseLeftButtonUp += (_, _) => Finish();
         list.LostMouseCapture += (_, _) => Finish();
