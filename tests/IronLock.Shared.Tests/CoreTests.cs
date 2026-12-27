@@ -184,13 +184,22 @@ public class CoreTests
     public void PresetsAndPolicy()
     {
         Assert.Equal(10, BuiltInPresets.Social.Length);
-        Assert.Equal(11, BuiltInPresets.All.Length);
+        Assert.Equal(12, BuiltInPresets.All.Length);
         Assert.Contains(BuiltInPresets.All, p => p.Name == "Facebook");
         Assert.Contains(BuiltInPresets.All, p => p.Name == "TikTok");
         Assert.Contains(BuiltInPresets.All, p => p.Name == "Reddit");
         Assert.Contains(BuiltInPresets.All, p => p.Name == "Snapchat");
         Assert.Contains(BuiltInPresets.All, p => p.Name == "LinkedIn");
         Assert.Contains(BuiltInPresets.All, p => p.Name == "Shopping");
+        Assert.Contains(BuiltInPresets.All, p => p.Name == "YouTube videos");
+        Assert.Empty(BuiltInPresets.YouTubeVideo.Apps);
+        var yt = new BlockProfile { Sites = BuiltInPresets.YouTubeVideo.Sites }.Normalize();
+        Assert.True(yt.Blocks("www.youtube.com/watch?v=1"));
+        Assert.True(yt.Blocks("m.youtube.com/shorts/123"));
+        Assert.True(yt.Blocks("youtu.be/abc"));
+        Assert.True(yt.Blocks("music.youtube.com"));
+        Assert.Contains("music.youtube.com", EnforcementPlan.From([yt]).Hosts);
+        Assert.DoesNotContain("youtube.com/shorts", BuiltInPresets.YouTubeVideo.Sites);
         Assert.Contains("amazon.com", BuiltInPresets.Shopping.Sites);
         Assert.Contains(BuiltInPresets.Shopping.Apps, a => a.Name == "WindowsShoppingApp.exe");
         var shop = new BlockProfile { Sites = BuiltInPresets.Shopping.Sites }.Normalize();
@@ -214,6 +223,7 @@ public class CoreTests
         {
             Assert.All(BuiltInPresets.Social, preset => Assert.True(preset.Selected(profile), profile.Name + " " + preset.Name));
             Assert.False(BuiltInPresets.Shopping.Selected(profile));
+            Assert.False(BuiltInPresets.YouTubeVideo.Selected(profile));
             Assert.False(profile.Empty);
         }
         var gaming = BuiltInPresets.Seed()[2];

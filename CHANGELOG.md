@@ -4,6 +4,9 @@ All notable changes to IronLock are documented here. Unreleased changes stay und
 
 ## Unreleased
 
+## 1.12.0 - 2026-12-27
+
+- Added **YouTube videos** preset (off by default, placed immediately after **YouTube Shorts only**) blocking `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `youtu.be`.
 - Fixed `HostsFileEnforcer.Replace` flattening inherited ACL flags to explicit rules when replacing an unprotected `hosts` file.
 - Added `IronLock-dev-installer` artifact upload to CI (`ci.yml`) for testing unreleased builds from `main` without bumping versions.
 - Added tag-triggered release workflow (`release.yml`) for automated `v*` GitHub releases.

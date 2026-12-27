@@ -106,7 +106,10 @@ public static class BuiltInPresets
             "temu.com", "shein.com", "bestbuy.com", "costco.com", "wayfair.com", "newegg.com",
             "alibaba.com", "homedepot.com", "ikea.com", "macys.com"]);
 
-    public static readonly Preset[] All = [.. Social, Shopping];
+    public static readonly Preset YouTubeVideo = new("YouTube videos", [],
+        ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]);
+
+    public static readonly Preset[] All = [.. Social, Shopping, YouTubeVideo];
 
     public static BlockProfile SocialDefault() => WithSocial(new() { Name = "Social apps" });
 

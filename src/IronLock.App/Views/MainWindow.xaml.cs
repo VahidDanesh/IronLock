@@ -467,6 +467,7 @@ public partial class MainWindow : Window
                 Child = Glyph("\uE784", morePresets ? 14 : 16, "Dim")
             };
             var caption = preset.Name == "YouTube Shorts" ? "Shorts path only, videos stay open" :
+                preset.Name == "YouTube videos" ? "All videos, Shorts, and youtu.be" :
                 preset.Name == "X / Twitter" ? "App, site, and short links" :
                 preset.Name == "Shopping" ? "Main stores, sites and apps" : "App and website";
             var name = preset.Name + (preset.Name == "YouTube Shorts" ? " only" : "");

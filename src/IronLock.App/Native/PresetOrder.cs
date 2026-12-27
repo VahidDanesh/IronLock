@@ -16,8 +16,15 @@ internal static class PresetOrder
                 if (known.Remove(name.Trim(), out var preset)) ordered.Add(preset);
             }
         }
+        bool placeYouTubeVideo = known.Remove(BuiltInPresets.YouTubeVideo.Name, out var youtubeVideo);
         foreach (var preset in BuiltInPresets.All)
             if (known.ContainsKey(preset.Name)) ordered.Add(preset);
+        if (placeYouTubeVideo && youtubeVideo != null)
+        {
+            int shortsIndex = ordered.FindIndex(p => p.Name == "YouTube Shorts");
+            if (shortsIndex >= 0) ordered.Insert(shortsIndex + 1, youtubeVideo);
+            else ordered.Add(youtubeVideo);
+        }
         return [.. ordered];
     }
 
@@ -48,5 +55,6 @@ internal static class PresetOrder
     }
 
     public static int LogoIndex(Preset preset) =>
+        preset.Name == BuiltInPresets.YouTubeVideo.Name ? 2 :
         Array.FindIndex(BuiltInPresets.All, x => x.Name == preset.Name);
 }
