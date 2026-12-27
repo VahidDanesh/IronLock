@@ -21,7 +21,7 @@ try {
         $projects = @('IronLock.App')
     }
     foreach ($project in $projects) {
-        Invoke-DotNetBuildStep publish "src\$project\$project.csproj" -c Release -r win-x64 --self-contained true -o $publish -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -p:DebugType=None
+        Invoke-DotNetBuildStep publish "src\$project\$project.csproj" -c Release -r win-x64 --self-contained true -o $publish '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishReadyToRun=true' '-p:DebugType=None'
         if (!(Test-Path -LiteralPath "$publish\$project.exe")) { throw "Missing $project.exe" }
     }
     if (!$SkipSmoke) {
