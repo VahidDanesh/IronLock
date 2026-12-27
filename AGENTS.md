@@ -6,7 +6,7 @@ Follow this workflow in every session working on this repository.
 
 - Use **trunk-based development with release batching**.
 - Keep adding small, tested commits (features, bug fixes, UI tweaks) directly on `main` or short branches **without bumping `<Version>` or publishing a GitHub release** after every change.
-- Use Conventional Commit prefixes where practical (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
+- Use Conventional Commit prefixes where practical (`feat:`, `fix:`, `chore:`, `docs:`, `test:`). Keep commit messages, changelog entries, and reports short.
 - Record user-facing changes under `## Unreleased` in `CHANGELOG.md` so release notes are ready when it is time to ship.
 - **Single source of truth for version:** keep `<Version>` only in `Directory.Build.props`. Do not add `<Version>` overrides to individual `.csproj` files. `build.ps1` reads it and passes `/DAppVersion=` to Inno Setup.
 
