@@ -110,11 +110,16 @@ internal sealed class HostsFileEnforcer : IDisposable
                 if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(old))
                     throw new IOException("Concurrent hosts update. Retrying.");
                 Commit(temp, path, original);
-                // ReplaceFileW preserves the original DACL including inherited flags;
-                // only reapply explicitly when the DACL is protected, since
-                // SetAccessControl flattens inherited ACEs to explicit ones on some hosts.
-                if (security.AreAccessRulesProtected)
-                    new FileInfo(path).SetAccessControl(security);
+                // ReplaceFileW can duplicate inherited ACEs as explicit on elevated hosts.
+                // Reapply only explicit rules and the protection flag so NTFS re-derives
+                // inherited ACEs cleanly with identical IsInherited flags.
+                var restored = new FileSecurity();
+                restored.SetAccessRuleProtection(security.AreAccessRulesProtected, preserveInheritance: false);
+                foreach (FileSystemAccessRule rule in security.GetAccessRules(
+                    includeExplicit: true, includeInherited: false,
+                    typeof(System.Security.Principal.SecurityIdentifier)))
+                    restored.AddAccessRule(rule);
+                new FileInfo(path).SetAccessControl(restored);
             }
             else File.Move(temp, path);
         }
