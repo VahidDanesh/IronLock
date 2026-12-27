@@ -41,7 +41,10 @@ try {
             }
         }
         if (!$Compiler) { throw 'Inno Setup 6.3+ or 7 is required. Use -SkipInstaller to publish only.' }
-        & $Compiler /Q 'installer\IronLock.iss'
+        [xml]$props = Get-Content -LiteralPath 'Directory.Build.props'
+        $appVersion = $props.Project.PropertyGroup.Version
+        if (!$appVersion) { throw 'Missing <Version> in Directory.Build.props.' }
+        & $Compiler /Q "/DAppVersion=$appVersion" 'installer\IronLock.iss'
         if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
         $checksums = foreach ($name in 'IronLock-Setup-x64.exe','publish/IronLock.Service.exe','publish/IronLock.App.exe') {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path 'artifacts' $name)).Hash

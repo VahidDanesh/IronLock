@@ -1,7 +1,11 @@
+#ifndef AppVersion
+  #define AppVersion "1.11.1"
+#endif
+
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.11.1
+AppVersion={#AppVersion}
 AppPublisher=IronLock
 DefaultDirName={code:InstallRoot}
 DisableDirPage=yes

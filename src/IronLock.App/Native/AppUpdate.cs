@@ -47,16 +47,32 @@ internal static class AppUpdate
         string sums = Path.Combine(folder, "SHA256SUMS.txt");
         using var http = Client(TimeSpan.FromMinutes(10));
         await File.WriteAllBytesAsync(sums, await http.GetByteArrayAsync(release.SumsUrl));
-        await File.WriteAllBytesAsync(installer, await http.GetByteArrayAsync(release.InstallerUrl));
-        string expected = File.ReadLines(sums)
-            .Select(line => line.Trim())
-            .Where(line => line.EndsWith("IronLock-Setup-x64.exe", StringComparison.OrdinalIgnoreCase))
-            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
-            .FirstOrDefault() ?? "";
-        string actual = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(installer)));
-        if (expected.Length != 64 || !actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The downloaded installer did not match the published hash.");
-        return installer;
+        try
+        {
+            using (var response = await http.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead))
+            {
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync();
+                await using var target = new FileStream(installer, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                await source.CopyToAsync(target);
+            }
+            string expected = File.ReadLines(sums)
+                .Select(line => line.Trim())
+                .Where(line => line.EndsWith("IronLock-Setup-x64.exe", StringComparison.OrdinalIgnoreCase))
+                .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0])
+                .FirstOrDefault() ?? "";
+            string actual;
+            await using (var check = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
+                actual = Convert.ToHexString(await SHA256.HashDataAsync(check));
+            if (expected.Length != 64 || !actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The downloaded installer did not match the published hash.");
+            return installer;
+        }
+        catch
+        {
+            try { if (File.Exists(installer)) File.Delete(installer); } catch (IOException) { }
+            throw;
+        }
     }
 
     public static void Start(string installer)

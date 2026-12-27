@@ -417,7 +417,30 @@ public partial class MainWindow
                 Surface(Stack(H("Privacy").Space(b: 8),
                     Text("IronLock does not collect, upload or sell information from this computer. It has no account or telemetry. The only network use is an update check you start in Settings.", 13, "Dim"),
                     Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active.", 13, "Dim").Space(t: 8),
-                    Text($"IronLock for Windows, version {typeof(App).Assembly.GetName().Version?.ToString(3)}", 13, "Accent", true).Space(t: 12))).Space(t: 10)));
+                    VersionFooter().Space(t: 12))).Space(t: 10)));
+    }
+
+    private static FrameworkElement VersionFooter()
+    {
+        string appVersion = AppUpdate.Current;
+        string? serviceVersion = null;
+        try
+        {
+            string servicePath = System.IO.Path.Combine(AppContext.BaseDirectory, "IronLock.Service.exe");
+            if (File.Exists(servicePath))
+            {
+                string raw = System.Diagnostics.FileVersionInfo.GetVersionInfo(servicePath).ProductVersion ?? "";
+                serviceVersion = raw.Split('+', 2)[0];
+            }
+        }
+        catch (Exception) { }
+        bool mismatch = !string.IsNullOrEmpty(serviceVersion) && serviceVersion != appVersion;
+        string label = string.IsNullOrEmpty(serviceVersion)
+            ? $"IronLock for Windows, version {appVersion}"
+            : mismatch
+                ? $"IronLock App {appVersion} · Service {serviceVersion} (version mismatch — update or reinstall)"
+                : $"IronLock for Windows, version {appVersion} (App & Service)";
+        return Text(label, 13, mismatch ? "Amber" : "Accent", true);
     }
 }
 

@@ -117,6 +117,17 @@ public sealed class IntegrationTests
     }
 
     [Fact]
+    public void AllReferencedAssembliesShareOneVersion()
+    {
+        var shared = typeof(DomainNormalizer).Assembly.GetName().Version;
+        var service = typeof(IronLock.Service.HostsFileEnforcer).Assembly.GetName().Version;
+        var tracking = typeof(IronLock.Tracking.BrowserSupport).Assembly.GetName().Version;
+        Assert.NotNull(shared);
+        Assert.Equal(shared, service);
+        Assert.Equal(shared, tracking);
+    }
+
+    [Fact]
     public async Task JsonPipeRoundTripAndBoundedFrame()
     {
         await using var stream = new MemoryStream();

@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool busy, online, observing;
     private string signature = "";
     private string? webSignature;
+    private string lastHealth = "";
     private long? lastNotice;
 
     private const uint ForcePolicyRefresh = 1;
@@ -175,6 +176,8 @@ public partial class MainWindow : Window
         ServiceDot.Fill = Brush(client.Local || client.UserMode || !ok ? "Amber" : "Green");
         Problem.Text = next.Health;
         Banner.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
+        if (!test && !ok && next.Health != lastHealth) Toast(next.Health);
+        lastHealth = next.Health;
         string nextWeb = WebFingerprint(next);
         if (!test && !client.Local && !client.UserMode && webSignature != null && webSignature != nextWeb)
             _ = Task.Run(BroadcastPolicyChange);
@@ -310,6 +313,7 @@ public partial class MainWindow : Window
     private ComboBox ProfilePicker()
     {
         var picker = Choice(state.Profiles.Select(p => p.Name + (state.Sessions.Any(s => s.Profile.Id == p.Id) ? " (locked)" : "")), state.Profiles.IndexOf(Selected));
+        System.Windows.Automation.AutomationProperties.SetName(picker, "Profile");
         picker.MinWidth = 220;
         picker.MaxWidth = 320;
         bool picking = false;
@@ -518,7 +522,7 @@ public partial class MainWindow : Window
         }
         right.Children.Add(Line());
         var rules = draft != null && draft.Id == Selected.Id ? draft : p;
-        right.Children.Add(Pair(Text($"{rules.Apps.Length} apps, {rules.Sites.Length} sites", 13, "Dim"), Link("Add rules", () => Navigate(1))).Space(t: 12));
+        right.Children.Add(Pair(Text(RuleCounts(rules), 13, "Dim"), Link("Add rules", () => Navigate(1))).Space(t: 12));
         if (morePresets)
         {
             body.Children.Add(Surface(left));
@@ -565,6 +569,9 @@ public partial class MainWindow : Window
         }
         return body;
     }
+
+    private static string RuleCounts(BlockProfile p) =>
+        $"{p.Apps.Length} {(p.Apps.Length == 1 ? "app" : "apps")}, {p.Sites.Length} {(p.Sites.Length == 1 ? "site" : "sites")}";
 
     private static Border Metric(string glyph, string title, TextBlock value, string color)
     {

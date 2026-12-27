@@ -146,8 +146,9 @@ public partial class MainWindow
                 field.TextChanged += (_, _) =>
                 {
                     var other = DomainNormalizer.Suggest(field.Text);
+                    var existing = exceptions ? p.Exceptions : p.Sites;
                     suggest.Content = "+ " + other;
-                    suggest.Visibility = other == null || p.Sites.Contains(other) ? Visibility.Collapsed : Visibility.Visible;
+                    suggest.Visibility = other == null || existing.Contains(other) ? Visibility.Collapsed : Visibility.Visible;
                 };
                 field.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Add(field.Text); };
                 suggest.Click += (_, _) => Add(DomainNormalizer.Suggest(field.Text)!);

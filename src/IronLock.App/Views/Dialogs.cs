@@ -92,7 +92,7 @@ public partial class MainWindow
         var pass = existing.Pass ?? new();
         var content = Stack(
             Text(profile.Name, 16, "Accent", true).Space(b: 4),
-            Text($"{profile.Apps.Length} apps, {profile.Sites.Length} sites", 13, "Dim").Space(b: 10));
+            Text(RuleCounts(profile), 13, "Dim").Space(b: 10));
         var duration = new DurationInput(durationText, "Lock duration");
         var until = Toggle("End this lock at a set time", false);
         var end = Field(ClockLabel(DateTime.Now.AddHours(1)), 10);
@@ -157,7 +157,7 @@ public partial class MainWindow
         for (int i = 0; i < 3; i++)
         {
             var tier = (Tier)i;
-            var hint = Text(TierHint(tier), 12, TierColor(tier), true);
+            var hint = Text(TierHint(tier), 12, TierTextColor(tier), true);
             hint.TextWrapping = TextWrapping.Wrap;
             hint.Name = "LockHint" + i;
             tierHints[i] = hint;
@@ -275,10 +275,13 @@ public partial class MainWindow
                 }
                 var opts = new LockOptions(totalSeconds / 60, level, config, level == Tier.Heavy && emergency.IsChecked == true,
                     frozen.Text, Seconds: totalSeconds % 60);
-                if (!client.Local && profile.Apps.Any(app => app.Hash == null))
+                bool editable = !state.Sessions.Any(x => x.Profile.Id == profile.Id) &&
+                    !state.Schedules.Any(r => r.ProfileId == profile.Id && ScheduleEvaluator.Protected(r, DateTime.Now));
+                if (!client.Local && editable && profile.Apps.Any(app => app.Hash == null))
                 {
                     var apps = await Task.Run(() => InstalledAppScanner.EnrichAll(profile.Apps));
-                    if (!apps.SequenceEqual(profile.Apps) && !await Send(new(Op.SaveProfile, Profile: profile with { Apps = apps }))) return;
+                    if (!apps.SequenceEqual(profile.Apps))
+                        await Send(new(Op.SaveProfile, Profile: profile with { Apps = apps }));
                 }
                 Request request;
                 if (weekly)
@@ -357,7 +360,8 @@ public partial class MainWindow
     private async void Challenge(LockSession s)
     {
         if (!await Send(new(Op.Challenge, s.Id))) return;
-        var sequence = Text(state.Sessions.First(x => x.Id == s.Id).Challenge!, 16, "Accent", true);
+        if (state.Sessions.Find(x => x.Id == s.Id)?.Challenge is not string challenge) return;
+        var sequence = Text(challenge, 16, "Accent", true);
         sequence.FontFamily = new FontFamily("Consolas");
         var answer = Field("", 120);
         answer.AllowDrop = false;
@@ -403,7 +407,8 @@ public partial class MainWindow
         whole.Click += (_, _) => Update();
         foreach (var item in items) item.box.Click += (_, _) => Update();
         var note = Field("", 180);
-        var w = Dialog("Short break", Stack(Text($"{ShortTime(s.Bank)} remaining · {s.Pass.Uses - s.Uses} use(s) left", 14, "Dim"),
+        int usesLeft = s.Pass.Uses - s.Uses;
+        var w = Dialog("Short break", Stack(Text($"{ShortTime(s.Bank)} remaining · {usesLeft} {(usesLeft == 1 ? "use" : "uses")} left", 14, "Dim"),
             whole.Space(t: 16, b: 14), scroll, summary.Space(t: 10), warning.Space(t: 6),
             Label("What do you need to do? (optional)").Space(t: 14, b: 7), note.Space(b: 15), button));
         var countdown = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -420,7 +425,7 @@ public partial class MainWindow
             warning.Text = PassAccess.Warning(state, s, selected) ?? "";
             warning.Visibility = warning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             button.IsEnabled = !sending && live?.Guard == 0 && selected.Length > 0;
-            button.Content = sending ? "Activating…" : live == null ? "Lock ended" : live.Guard > 0 ? $"Wait {live.Guard} seconds" : "Activate allowance";
+            button.Content = sending ? "Activating…" : live == null ? "Lock ended" : live.Guard > 0 ? $"Wait {live.Guard} {(live.Guard == 1 ? "second" : "seconds")}" : "Activate allowance";
         }
         countdown.Tick += (_, _) => Update(); Update(); countdown.Start();
         button.Click += async (_, _) =>

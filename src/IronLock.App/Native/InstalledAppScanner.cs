@@ -42,16 +42,35 @@ internal static class InstalledAppScanner
     public static string[] Installed()
     {
         var results = new List<string>();
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        foreach (var root in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms })
+        object? shellObj = null;
+        try
         {
-            string folder = Environment.GetFolderPath(root);
-            if (!Directory.Exists(folder)) continue;
-            foreach (string link in Directory.EnumerateFiles(folder, "*.lnk", new EnumerationOptions
-            { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType != null)
             {
-                try { results.Add((string)shell.CreateShortcut(link).TargetPath); } catch { }
+                shellObj = Activator.CreateInstance(shellType);
+                dynamic shell = shellObj!;
+                foreach (var root in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms })
+                {
+                    string folder = Environment.GetFolderPath(root);
+                    if (!Directory.Exists(folder)) continue;
+                    foreach (string link in Directory.EnumerateFiles(folder, "*.lnk", new EnumerationOptions
+                    { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+                    {
+                        try
+                        {
+                            string? target = (string?)shell.CreateShortcut(link).TargetPath;
+                            if (!string.IsNullOrWhiteSpace(target)) results.Add(target);
+                        }
+                        catch { }
+                    }
+                }
             }
+        }
+        finally
+        {
+            if (shellObj != null && System.Runtime.InteropServices.Marshal.IsComObject(shellObj))
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shellObj);
         }
         // Read registered MSIX package manifests for the current desktop account.
         using var packages = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
@@ -74,16 +93,17 @@ internal static class InstalledAppScanner
     public static AppRule[] EnrichAll(AppRule[] rules)
     {
         string[] running = Running();
-        return rules.Select(r => Enrich(r, running)).ToArray();
+        string[]? installed = null;
+        return rules.Select(r => Enrich(r, running, () => installed ??= Installed())).ToArray();
     }
 
-    private static AppRule Enrich(AppRule rule, string[] running)
+    private static AppRule Enrich(AppRule rule, string[] running, Func<string[]> getInstalled)
     {
         if (rule.Hash != null) return rule;
         var path = running.FirstOrDefault(x => Path.GetFileName(x).Equals(rule.Name, StringComparison.OrdinalIgnoreCase));
         if (path == null)
         {
-            path = Installed().FirstOrDefault(x => Path.GetFileName(x).Equals(rule.Name, StringComparison.OrdinalIgnoreCase));
+            path = getInstalled().FirstOrDefault(x => Path.GetFileName(x).Equals(rule.Name, StringComparison.OrdinalIgnoreCase));
             foreach (var folder in new[] { Environment.SpecialFolder.ApplicationData,Environment.SpecialFolder.LocalApplicationData,
                 Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86 })
             {

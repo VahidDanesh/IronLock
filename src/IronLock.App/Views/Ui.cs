@@ -52,6 +52,12 @@ internal static class Ui
         Tier.Frozen => "Red",
         _ => "Line"
     };
+    public static string TierTextColor(Tier tier) => tier switch
+    {
+        Tier.Heavy => "Amber",
+        Tier.Frozen => "Red",
+        _ => "Dim"
+    };
     public static TextBlock H(string title) => Text(title, 15, "Ink", true);
     public static StackPanel Stack(params UIElement[] children)
     {
@@ -333,7 +339,7 @@ internal sealed class TimerRing : FrameworkElement
         time.TextAlignment = TextAlignment.Center;
         time.HorizontalAlignment = HorizontalAlignment.Center;
         var symbol = Ui.Center(Ui.Glyph(locked ? "\uE72E" : "\uE785", 22, locked ? "Amber" : "Accent")).Space(b: 10);
-        var status = Ui.Center(Ui.Text(s == null ? "Ready to lock" : Ui.TierName(s.Tier), 13, s == null ? "Dim" : Ui.TierColor(s.Tier), true)).Space(t: 5);
+        var status = Ui.Center(Ui.Text(s == null ? "Ready to lock" : Ui.TierName(s.Tier), 13, s == null ? "Dim" : Ui.TierTextColor(s.Tier), true)).Space(t: 5);
         container = new Border { Child = Ui.Stack(symbol, time, status), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         AddVisualChild(container);
         AddLogicalChild(container);

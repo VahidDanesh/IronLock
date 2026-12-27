@@ -20,7 +20,7 @@ public partial class MainWindow
                 : "This is the latest IronLock release.";
             status.Text = updateStatus;
             action.Content = pendingUpdate.Newer ? "Update IronLock" : "Check for updates";
-            if (pendingUpdate.Newer) action.Tag = "install";
+            action.Tag = pendingUpdate.Newer ? "install" : null;
         }
         catch (Exception ex)
         {
