@@ -300,8 +300,17 @@ public partial class MainWindow : Window
         return picker;
     }
 
-    private static string PassText(LockSession session) => session.ActivePass ? "Active, " + TimerView.LiveClock(session.PassLeft * 1000L) :
-        session.Cooldown > 0 ? "Ready in " + TimerView.LiveClock(session.Cooldown * 1000L) : session.Bank > 0 ? ShortTime(session.Bank) + " available" : session.Pass.Minutes == 0 ? "No pass" : "Exhausted";
+    private string PassText(LockSession session)
+    {
+        if (session.Tier == Tier.Frozen)
+        {
+            if (session.ActivePass) return "Break On · " + TimerView.LiveClock(session.PassLeft * 1000L);
+            if (LockTimerStateMachine.CanUse(state, session, DateTime.Now)) return "Break On · 5 min";
+            return "Break Off · used";
+        }
+        return session.ActivePass ? "Active, " + TimerView.LiveClock(session.PassLeft * 1000L) :
+            session.Cooldown > 0 ? "Ready in " + TimerView.LiveClock(session.Cooldown * 1000L) : session.Bank > 0 ? ShortTime(session.Bank) + " available" : session.Pass.Minutes == 0 ? "No pass" : "Exhausted";
+    }
 
     private FrameworkElement Dashboard()
     {
@@ -365,7 +374,7 @@ public partial class MainWindow : Window
             {
                 if (s.ActivePass) _ = Send(new(Op.Relock, s.Id)); else PassDialog(s);
             }, true);
-            pass.IsEnabled = s.ActivePass || LockTimerStateMachine.CanUse(s);
+            pass.IsEnabled = s.ActivePass || LockTimerStateMachine.CanUse(state, s, DateTime.Now);
             controls.Children.Add(Pair(Stack(Text("Short break", 14, "Ink", true), allowance), pass));
         }
         if (morePresets) left.Children.Add(Columns(20, Center(ring), controls));

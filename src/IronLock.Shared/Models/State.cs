@@ -36,6 +36,8 @@ public sealed class State
     public long NoticeId { get; set; }
     public string Notice { get; set; } = "";
     public string Health { get; set; } = "";
+    // Monday of the local week when the Frozen 5-minute break was taken.
+    public DateOnly FrozenBreakWeek { get; set; }
 
     public void Notify(string text) { Notice = text; NoticeId++; }
 

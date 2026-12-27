@@ -27,8 +27,9 @@ public sealed class IntegrationTests
         Send(new(Op.Upgrade, s.Id, Options: new(Tier: Tier.Frozen, Confirmation: "LOCK")));
         Assert.True(s.Effective.Blocks("x.com"));
         Assert.Null(s.Challenge);
-        Assert.Equal(0, s.Bank);
+        Assert.Equal(300, s.Bank);
         Assert.False(s.Emergency);
+        Assert.True(LockTimerStateMachine.CanUse(state, s, At));
     }
 
     [Fact]
@@ -79,6 +80,22 @@ public sealed class IntegrationTests
         LockTimerStateMachine.Advance(loaded, 61000, "boot", At.AddYears(1));
         Assert.Equal(540, loaded.Sessions.Single().Remaining);
         Assert.Equal(60, loaded.Stats.Values.Sum(x => x.Seconds));
+    }
+
+    [Fact]
+    public void StudyLeftoversAreOnlyTheBlockAllRule()
+    {
+        Assert.True(StudyModeLeftovers.IsStudyBlock("*"));
+        Assert.True(StudyModeLeftovers.IsStudyBlock("*://*/*"));
+        Assert.False(StudyModeLeftovers.IsStudyBlock("example.com"));
+        var study = EnforcementPlan.From([new BlockProfile { Study = true, Sites = ["x.com"], Exceptions = ["learn.microsoft.com"] }]);
+        Assert.True(StudyModeLeftovers.PlanNeedsStudyBlock(study));
+        Assert.Contains("*", study.Block);
+        Assert.False(StudyModeLeftovers.PlanNeedsStudyBlock(EnforcementPlan.From([new BlockProfile { Sites = ["x.com"] }])));
+        var leftover = HostsFileRewriter.Rewrite(
+            System.Text.Encoding.UTF8.GetBytes("keep\r\n" + HostsFileRewriter.Start + "\r\n0.0.0.0 x.com\r\n:: x.com\r\n" + HostsFileRewriter.End + "\r\n"),
+            []);
+        Assert.Equal("keep", System.Text.Encoding.Latin1.GetString(leftover));
     }
 
     [Fact]

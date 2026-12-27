@@ -1,7 +1,7 @@
 [Setup]
 AppId={{352DB55D-E6B4-4493-9FF6-203639F6E6D2}
 AppName=IronLock
-AppVersion=1.10.0
+AppVersion=1.11.0
 AppPublisher=IronLock
 DefaultDirName={code:InstallRoot}
 DisableDirPage=yes
@@ -202,6 +202,38 @@ begin
   Result := Invoke('{app}\IronLock.Service.exe', Parameters);
 end;
 
+function LeftoverCleaner: String;
+begin
+  Result := ExpandConstant('{app}\IronLock.Service.exe');
+  if not FileExists(Result) then
+    Result := ExpandConstant('{pf}\IronLock\IronLock.Service.exe');
+end;
+
+procedure ClearLeftoverBlocks;
+var
+  Exe: String;
+  Ret, Attempt: Integer;
+begin
+  Exe := LeftoverCleaner;
+  if not FileExists(Exe) then Exit;
+  if not Exec(Exe, '--leftover', '', SW_HIDE, ewWaitUntilTerminated, Ret) then Exit;
+  { 20 means a finished or absent lock left a study-mode block. 21 means keep an active lock. }
+  if Ret <> 20 then Exit;
+  if IsAdmin then
+    Check(Invoke(Exe, '--cleanup-leftovers'), 'Removing leftover website blocks')
+  else
+  begin
+    if ShellExecute(0, 'runas', Exe, '--cleanup-leftovers', '', SW_HIDE) <= 32 then
+      RaiseException('Administrator approval is needed to remove leftover website blocks.');
+    for Attempt := 1 to 60 do
+    begin
+      if Exec(Exe, '--leftover', '', SW_HIDE, ewWaitUntilTerminated, Ret) and (Ret = 0) then Exit;
+      Sleep(500);
+    end;
+    RaiseException('Leftover website blocks are still present. Approve administrator cleanup and try again.');
+  end;
+end;
+
 procedure CloseIronLockApp;
 var
   Ret, Attempt: Integer;
@@ -283,6 +315,7 @@ begin
     WriteMode;
     if not FullMode then
     begin
+      ClearLeftoverBlocks;
       if not Exec(ExpandConstant('{app}\IronLock.Service.exe'), '--user', ExpandConstant('{app}'), SW_HIDE, ewNoWait, Ret) then
         RaiseException('Unable to start this-account protection.');
       Check(Worker('--user-ready'), 'Checking this-account protection');
@@ -311,7 +344,7 @@ begin
   if LoadStringFromFile(ExpandConstant('{app}\mode.txt'), Mode) and (Trim(Mode) = 'user') then
     FullMode := False;
   if FullMode and (Worker('--frozen') = 20) then
-    Result := SuppressibleMsgBox('A Frozen lock is active. Uninstalling ends all locks and removes schedules and daily limits. Continue?',
+    Result := SuppressibleMsgBox('A Freeze lock is active. Uninstalling ends all locks and removes schedules and daily limits. Continue?',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
 
@@ -323,6 +356,7 @@ begin
     if not FullMode then
     begin
       Worker('--user-stop');
+      ClearLeftoverBlocks;
       Exit;
     end;
     if Sc('query ' + ServiceName) = 0 then Check(Worker('--stop'), 'Stopping IronLockService');

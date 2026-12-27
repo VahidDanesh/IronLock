@@ -23,9 +23,31 @@ public static class LockTimerStateMachine
         if (options.Tier == Tier.Frozen)
         {
             Require(options.Confirmation == "LOCK", "Type LOCK to confirm a Frozen lock.");
-            Require(duration <= LockDuration.FrozenLimit && pass.Minutes == 0, "Frozen locks allow up to 24 hours and no passes.");
+            Require(duration <= LockDuration.FrozenLimit && pass.Minutes == 0, "Frozen locks allow up to 24 hours.");
         }
         return duration;
+    }
+
+    public const int FrozenBreakMinutes = 5;
+
+    public static DateOnly WeekOf(DateTime now)
+    {
+        int delta = ((int)now.DayOfWeek + 6) % 7;
+        return DateOnly.FromDateTime(now.Date.AddDays(-delta));
+    }
+
+    public static bool FrozenBreakUsed(State state, DateTime now) =>
+        state.FrozenBreakWeek == WeekOf(now);
+
+    private static void GrantFrozenBreak(State state, LockSession session, DateTime now)
+    {
+        bool used = FrozenBreakUsed(state, now);
+        session.Pass = used ? new() : new(FrozenBreakMinutes, 1, 0, false);
+        session.Bank = used ? 0 : FrozenBreakMinutes * 60;
+        session.Uses = 0;
+        session.Cooldown = 0;
+        session.Released = [];
+        session.Guard = -1;
     }
 
     private static void Start(State state, BlockProfile profile, LockOptions options, DateTime now,
@@ -45,6 +67,7 @@ public static class LockTimerStateMachine
             Pass = options.Pass ?? new(),
             Bank = (options.Pass?.Minutes ?? 0) * 60
         };
+        if (options.Tier == Tier.Frozen) GrantFrozenBreak(state, s, now);
         state.Sessions.Add(s);
         state.Log(now, $"{profile.Name} · {s.Tier} lock started");
     }
@@ -167,18 +190,22 @@ public static class LockTimerStateMachine
                 s.Emergency = false;
                 s.Challenge = null;
                 s.EscapeWait = -1;
-                if (tier == Tier.Frozen) EndPass(s, true);
+                if (tier == Tier.Frozen)
+                {
+                    EndPass(s, true);
+                    GrantFrozenBreak(state, s, now);
+                }
                 break;
             case Op.Cancel:
                 Require(s.Tier == Tier.Standard && r.Text == "CANCEL", "Only Standard locks can be cancelled.");
                 s.Remaining = 0;
                 break;
             case Op.PreparePass:
-                Require(CanUse(s), "No pass is currently available.");
+                Require(CanUse(state, s, now), "No pass is currently available.");
                 s.Guard = s.Pass.Guard ? 10 : 0;
                 break;
             case Op.ActivatePass:
-                Require(CanUse(s) && (!s.Pass.Guard || s.Guard == 0), "Wait for the countdown or check your remaining allowance.");
+                Require(CanUse(state, s, now) && (!s.Pass.Guard || s.Guard == 0), "Wait for the countdown or check your remaining allowance.");
                 var allowed = Items(s.Profile);
                 string[] selected = r.Items ?? [];
                 Require(selected.Length > 0 && selected.All(allowed.Contains), "Select at least one locked item.");
@@ -186,6 +213,7 @@ public static class LockTimerStateMachine
                 s.Released = selected.Distinct().ToArray();
                 s.Uses++;
                 s.Guard = -1;
+                if (s.Tier == Tier.Frozen) state.FrozenBreakWeek = WeekOf(now);
                 state.Today(now).Passes++;
                 state.Log(now, $"{s.Profile.Name} · Pass {s.Uses} · {s.Released.Length} items" +
                     (r.Text.Length == 0 ? "" : " · " + r.Text));
@@ -218,8 +246,11 @@ public static class LockTimerStateMachine
     public static string[] Items(BlockProfile p) => p.Sites.Concat(p.Apps.Select(x => x.Key))
         .Concat(p.Study ? ["*"] : Array.Empty<string>()).ToArray();
 
-    public static bool CanUse(LockSession s) =>
-        s.Tier != Tier.Frozen && s.Bank > 0 && !s.ActivePass && s.Cooldown == 0 && s.Uses < s.Pass.Uses;
+    public static bool CanUse(LockSession s) => CanUse(null, s, DateTime.Now);
+
+    public static bool CanUse(State? state, LockSession s, DateTime now) =>
+        s.Bank > 0 && !s.ActivePass && s.Cooldown == 0 && s.Uses < s.Pass.Uses &&
+        (s.Tier != Tier.Frozen || state == null || !FrozenBreakUsed(state, now));
 
     private static void EndPass(LockSession s, bool forfeit)
     {
@@ -260,6 +291,20 @@ public static class LockTimerStateMachine
         int focused = 0;
         foreach (var s in state.Sessions.ToArray())
         {
+            if (s.Tier == Tier.Frozen && !s.ActivePass)
+            {
+                bool breakUsed = FrozenBreakUsed(state, now);
+                if (breakUsed && (s.Bank > 0 || s.Uses < s.Pass.Uses))
+                {
+                    s.Bank = 0;
+                    changed = true;
+                }
+                else if (!breakUsed && (s.Bank == 0 || s.Pass.Minutes == 0))
+                {
+                    GrantFrozenBreak(state, s, now);
+                    changed = true;
+                }
+            }
             if (reset && s.ActivePass) { EndPass(s, true); changed = true; }
             int used = s.ActivePass ? Math.Min(s.PassLeft, elapsed) : 0;
             focused = Math.Max(focused, Math.Min(s.Remaining, elapsed - used));

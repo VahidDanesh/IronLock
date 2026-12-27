@@ -48,13 +48,38 @@ public partial class MainWindow
             }
             await Render("dashboard");
             await TestCustomDuration(Render);
-            Modal("start", () => StartDialog(Selected));
-            Modal("weekly", () => StartDialog(Selected, new(Guid.NewGuid(), Selected.Id, 62, 540, 780, new(Pass: new(30)))));
+            Modal("start", () => StartDialog(Selected), w =>
+            {
+                var texts = Children<TextBlock>(w).Select(t => t.Text).ToArray();
+                if (!texts.Contains("Hard lock") || !texts.Contains("Freeze") ||
+                    !texts.Contains("Cannot cancel") || !texts.Contains("1 break a week"))
+                    throw new Exception("Start screen did not distinguish Hard lock and Freeze.");
+            });
+            Modal("frozen-break", () => StartDialog(Selected), w =>
+            {
+                var frozen = Children<Button>(w).Single(b => b.Name == "LockStrength2");
+                frozen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                w.UpdateLayout();
+                var texts = Children<TextBlock>(w).Select(t => t.Text).ToArray();
+                if (!texts.Contains("Freeze") || !texts.Any(t => t.Contains("1 break a week")) ||
+                    !texts.Any(t => t.Contains("Break On") && t.Contains("5 min this week")))
+                    throw new Exception("Freeze start dialog did not show the weekly break.");
+            });
+            Modal("weekly", () => StartDialog(Selected, new(Guid.NewGuid(), Selected.Id, 62, 540, 780, new(Pass: new(30)))), w =>
+            {
+                var texts = Children<TextBlock>(w).Select(t => t.Text).ToArray();
+                if (!texts.Contains("Hard lock") || !texts.Contains("Freeze"))
+                    throw new Exception("Schedule dialog did not distinguish Hard lock and Freeze.");
+            });
             foreach (int i in new[] { 1, 2, 3, UsagePage, SettingsPage }) { Navigate(i); await Render(titles[i]); }
             Navigate(0);
             await Send(new(Op.Start, Selected.Id, Options: new(60, Tier.Heavy, Pass: new(30))));
             var s = state.Sessions.Single();
-            Modal("manage", () => Manage(s));
+            Modal("manage", () => Manage(s), w =>
+            {
+                if (!Children<TextBlock>(w).Any(t => t.Text.Contains("Upgrade to Freeze")))
+                    throw new Exception("Manage lock did not name Freeze.");
+            });
             await Send(new(Op.Add, s.Id, new() { Sites = ["reddit.com", "www.linkedin.com"] }));
             await Send(new(Op.Extend, s.Id, Minutes: 15));
             await Send(new(Op.PreparePass, s.Id));
@@ -107,6 +132,29 @@ public partial class MainWindow
             catch (InvalidOperationException) { }
             App.Theme("light", false); Navigate(0);
             await Render("light");
+            var frozenProfile = state.Profiles.First(p => p.Id != Selected.Id);
+            if (!frozenProfile.Sites.Contains("example.net"))
+                await Send(new(Op.SaveProfile, Profile: frozenProfile with { Sites = [.. frozenProfile.Sites, "example.net"] }));
+            await Send(new(Op.Start, frozenProfile.Id, Options: new(30, Tier.Frozen, Confirmation: "LOCK")));
+            current = frozenProfile.Id;
+            Navigate(0);
+            await Render("frozen-running");
+            if (allowance?.Text != "Break On · 5 min")
+                throw new Exception("Running Frozen lock did not show the weekly break.");
+            var frozen = state.Sessions.Single(x => x.Profile.Id == frozenProfile.Id);
+            await Send(new(Op.PreparePass, frozen.Id));
+            await Send(new(Op.ActivatePass, frozen.Id, Items: ["example.net"]));
+            Accept(await client.Send(new(Op.Status)), false);
+            Navigate(0);
+            await Render("frozen-break-used");
+            if (allowance?.Text.StartsWith("Break On · ") != true)
+                throw new Exception("Active Frozen break was not labeled On.");
+            await Send(new(Op.Relock, frozen.Id));
+            Accept(await client.Send(new(Op.Status)), false);
+            Navigate(0);
+            await Render("frozen-break-off");
+            if (allowance?.Text != "Break Off · used")
+                throw new Exception("Used Frozen break was not labeled Off.");
             Application.Current.Shutdown(0);
         }
         catch (Exception ex)

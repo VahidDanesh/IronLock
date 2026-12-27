@@ -13,6 +13,13 @@ if (args is ["--local-dev", var pid, var nonce] && int.TryParse(pid, out int par
     return 0;
 }
 
+if (args is ["--leftover"])
+{
+    bool leftover = BrowserPolicyEnforcer.HasStudyLeftovers() || HostsFileEnforcer.HasLeftoverSection();
+    if (!leftover) return 0;
+    return StudyLockActive() ? 21 : 20;
+}
+
 if (args is ["--user"] or ["--user-stop"] or ["--user-ready"])
 {
     string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IronLock");
@@ -96,18 +103,36 @@ if (args is ["--provision"])
     StateRepository.Provision(ProcessBlockerEnforcer.DesktopUser());
     return 0;
 }
-if (args is ["--cleanup"] or ["--frozen"])
+if (args is ["--cleanup"] or ["--cleanup-leftovers"] or ["--frozen"])
 {
-    using var repo = new StateRepository(false);
-    var state = repo.Load<State>("state");
-    if (args[0] == "--frozen") return state.Sessions.Any(s => s.Tier == Tier.Frozen) ? 20 : 0;
-    using var hosts = new HostsFileEnforcer(repo);
-    try { new BrowserPolicyEnforcer(repo).Apply(new([], [], [], [])); }
-    finally { hosts.Apply([]); }
-    state.Sessions.Clear();
-    state.Budgets.Clear();
-    state.Schedules.Clear();
-    repo.Save("state", state);
+    if (args[0] == "--frozen")
+    {
+        using var frozenRepo = OpenMachineState();
+        return frozenRepo?.Load<State>("state").Sessions.Any(s => s.Tier == Tier.Frozen) == true ? 20 : 0;
+    }
+    if (args[0] == "--cleanup-leftovers")
+    {
+        // Keep an active study lock intact. A finished or absent lock must not
+        // leave the block-all rule or the IRONLOCK hosts section behind.
+        if (StudyLockActive()) return 0;
+        BrowserPolicyEnforcer.RemoveStudyLeftovers();
+        if (!HostsNeeded()) HostsFileEnforcer.RemoveLeftoverSection();
+        return 0;
+    }
+    using var repo = OpenMachineState();
+    if (repo != null)
+    {
+        var state = repo.Load<State>("state");
+        using var hosts = new HostsFileEnforcer(repo);
+        try { new BrowserPolicyEnforcer(repo).Apply(new([], [], [], [])); }
+        finally { hosts.Apply([]); }
+        state.Sessions.Clear();
+        state.Budgets.Clear();
+        state.Schedules.Clear();
+        repo.Save("state", state);
+    }
+    BrowserPolicyEnforcer.RemoveStudyLeftovers();
+    HostsFileEnforcer.RemoveLeftoverSection();
     return 0;
 }
 if (args.Length != 0 || !identity.IsSystem) return 5;
@@ -115,6 +140,51 @@ var sid = (string?)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\IronLock", "O
     ?? throw new InvalidOperationException("Run IronLock Setup first.");
 await Run(new(new SecurityIdentifier(sid), 0, PipeProtocol.Name));
 return Environment.ExitCode;
+
+static StateRepository? OpenMachineState()
+{
+    string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "IronLock");
+    if (!Directory.Exists(root)) return null;
+    return new StateRepository(false);
+}
+
+static bool StudyLockActive()
+{
+    try
+    {
+        using var controller = new ServiceController("IronLockService");
+        if (controller.Status is not (ServiceControllerStatus.Running or ServiceControllerStatus.StartPending))
+            return false;
+    }
+    catch (InvalidOperationException) { return false; }
+    try
+    {
+        using var repo = OpenMachineState();
+        if (repo == null) return true;
+        var state = repo.Load<State>("state");
+        return StudyModeLeftovers.PlanNeedsStudyBlock(EnforcementPlan.From(state.Sessions.Select(x => x.Effective)));
+    }
+    catch (Exception) { return true; }
+}
+
+static bool HostsNeeded()
+{
+    try
+    {
+        using var controller = new ServiceController("IronLockService");
+        if (controller.Status is not (ServiceControllerStatus.Running or ServiceControllerStatus.StartPending))
+            return false;
+    }
+    catch (InvalidOperationException) { return false; }
+    try
+    {
+        using var repo = OpenMachineState();
+        if (repo == null) return true;
+        var state = repo.Load<State>("state");
+        return EnforcementPlan.From(state.Sessions.Select(x => x.Effective)).Hosts.Length > 0;
+    }
+    catch (Exception) { return true; }
+}
 
 static async Task Run(ServerSettings settings)
 {

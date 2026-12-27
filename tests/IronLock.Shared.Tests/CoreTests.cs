@@ -25,10 +25,17 @@ public class CoreTests
         Tick(60, 4);
         Assert.Equal(3540, s.Remaining);
         Request[] invalid = [new(Op.Cancel,s.Id,Text:"CANCEL"), new(Op.Extend,s.Id, Minutes:-1),
-            new(Op.Upgrade,s.Id,Options:new(1,Tier.Standard)), new(Op.PreparePass,s.Id,Options:new(Pass:new(30))),
+            new(Op.Upgrade,s.Id,Options:new(1,Tier.Standard)),
             new(Op.SaveProfile,Profile:s.Profile with { Sites=[] }), new(Op.RemoveProfile,s.Profile.Id),
             new(Op.Add,s.Id,new() { Exceptions=["x.com"] }),new((Op)500,s.Id)];
         foreach (var r in invalid) Assert.Throws<InvalidOperationException>(() => Send(r));
+        if (tier == Tier.Heavy)
+            Assert.Throws<InvalidOperationException>(() => Send(new(Op.PreparePass, s.Id, Options: new(Pass: new(30)))));
+        else
+        {
+            Assert.Equal(300, s.Bank);
+            Send(new(Op.PreparePass, s.Id));
+        }
         Send(new(Op.Add, s.Id, new() { Apps = [new("Discord.exe")], Sites = ["news.ycombinator.com"] }));
         Send(new(Op.Extend, s.Id, Minutes: 15));
         Assert.Equal(4440, s.Remaining);
@@ -45,6 +52,31 @@ public class CoreTests
         Assert.Throws<InvalidOperationException>(() => Start(new(1441, Tier.Frozen, Confirmation: "LOCK")));
         var s = Start(new(1440, Tier.Frozen, Confirmation: "LOCK"));
         Assert.Throws<InvalidOperationException>(() => Send(new(Op.Extend, s.Id, Minutes: 1)));
+        Assert.Equal(300, s.Bank);
+    }
+
+    [Fact]
+    public void FrozenAllowsOneFiveMinuteBreakEachWeek()
+    {
+        var s = Start(new(60, Tier.Frozen, Confirmation: "LOCK"));
+        Assert.True(LockTimerStateMachine.CanUse(state, s, Now));
+        Assert.Equal(300, s.Bank);
+        Send(new(Op.PreparePass, s.Id));
+        Send(new(Op.ActivatePass, s.Id, Items: ["x.com"]));
+        Assert.True(s.ActivePass);
+        Assert.Equal(LockTimerStateMachine.WeekOf(Now), state.FrozenBreakWeek);
+        Tick(300);
+        Assert.False(s.ActivePass);
+        Assert.False(LockTimerStateMachine.CanUse(state, s, Now));
+        Assert.Throws<InvalidOperationException>(() => Send(new(Op.PreparePass, s.Id)));
+        Tick(s.Remaining);
+        Assert.Empty(state.Sessions);
+        var again = Start(new(60, Tier.Frozen, Confirmation: "LOCK"));
+        Assert.Equal(0, again.Bank);
+        Assert.False(LockTimerStateMachine.CanUse(state, again, Now));
+        LockTimerStateMachine.Advance(state, time += 1000, "boot", Now.AddDays(7));
+        Assert.True(LockTimerStateMachine.CanUse(state, again, Now.AddDays(7)));
+        Assert.Equal(300, again.Bank);
     }
 
     [Theory]

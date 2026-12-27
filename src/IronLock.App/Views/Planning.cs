@@ -121,7 +121,7 @@ public partial class MainWindow
         {
             week.Children.Add(Line());
             string days = string.Join(", ", Enumerable.Range(0, 7).Where(i => (r.Days & (1 << i)) != 0).Select(Day));
-            var row = Pair(Stack(Text(Profile(r.ProfileId).Name + ", " + r.Options.Tier, 14, "Ink", true),
+            var row = Pair(Stack(Text(Profile(r.ProfileId).Name + ", " + TierName(r.Options.Tier), 14, "Ink", true),
                 Text($"{days}   {FormatMinute(r.Start)} – {FormatMinute(r.End)}", 13, "Dim").Space(t: 2)),
                 Row(Link("Edit", () => StartDialog(Profile(r.ProfileId), r)), Link("Remove", () =>
                 {
@@ -412,8 +412,8 @@ public partial class MainWindow
                 "The Windows service manages timers, browser policies, hosts entries and matching apps. Website changes can affect every user on this PC.",
                 13, "Dim"), Text("Keep the tray running for tab checks and daily limits. Save work before starting a lock.", 13, "Dim").Space(t: 8),
                 Text(client.UserMode
-                    ? "Closing the tray ends this-account protection. Heavy locks can only be extended or tightened. Frozen locks last 24 hours."
-                    : "Heavy locks can only be extended or tightened. Frozen locks have a 24-hour limit and no passes. An administrator can uninstall IronLock to restore access.", 13, "Dim").Space(t: 8))),
+                    ? "Closing the tray ends this-account protection. Hard lock cannot be cancelled. Freeze lasts 24 hours and allows one 5-minute break a week."
+                    : "Hard lock cannot be cancelled. Freeze lasts 24 hours and allows one 5-minute break a week. An administrator can uninstall IronLock to restore access.", 13, "Dim").Space(t: 8))),
                 Surface(Stack(H("Privacy").Space(b: 8),
                     Text("IronLock does not collect, upload or sell information from this computer. It has no account or telemetry. The only network use is an update check you start in Settings.", 13, "Dim"),
                     Text("The timer stores only the Focus and Break sessions you start. Usage history is optional and local. Daily limits look at the current foreground window while a limit is active.", 13, "Dim").Space(t: 8),

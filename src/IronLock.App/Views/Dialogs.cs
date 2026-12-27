@@ -153,18 +153,20 @@ public partial class MainWindow
         }
         int selectedTier = (int)existing.Tier;
         var tierButtons = new Button[3];
-        string[] tierTitles = ["Standard", "Heavy", "Frozen"];
-        string[] tierHints = ["Can end after confirmation", "Cannot cancel", "No cancel and no break"];
+        var tierHints = new TextBlock[3];
         for (int i = 0; i < 3; i++)
         {
-            int index = i;
-            var hint = Text(tierHints[i], 12, "Dim");
+            var tier = (Tier)i;
+            var hint = Text(TierHint(tier), 12, TierColor(tier), true);
             hint.TextWrapping = TextWrapping.Wrap;
+            hint.Name = "LockHint" + i;
+            tierHints[i] = hint;
             var card = new Button
             {
-                Content = Stack(Text(tierTitles[i], 14, "Ink", true), hint.Space(t: 3)),
+                Content = Stack(Text(TierName(tier), 14, "Ink", true), hint.Space(t: 3)),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new(10, 8, 10, 8),
+                BorderThickness = new(2),
                 Name = i == 0 ? "LockStrength" : "LockStrength" + i
             };
             tierButtons[i] = card;
@@ -172,7 +174,7 @@ public partial class MainWindow
         var emergency = Toggle("Allow an emergency unlock after a 5-minute wait", existing.Emergency);
         var frozen = Field("", 4);
         frozen.Name = "FrozenConfirm";
-        var frozenConfirm = Stack(Label("Type LOCK to confirm a Frozen lock"), frozen).Space(b: 6);
+        var frozenConfirm = Stack(Label("Type LOCK to confirm Freeze"), frozen).Space(b: 6);
         var warning = Text("", 13, "Dim").Space(t: 8, b: 11);
         var enable = Toggle("Allow short breaks during this lock", pass.Minutes > 0);
         var amount = Field((pass.Minutes == 0 ? 30 : pass.Minutes).ToString(), 3);
@@ -205,17 +207,21 @@ public partial class MainWindow
         content.Children.Add(extra);
         void Update()
         {
+            bool weeklyUsed = LockTimerStateMachine.FrozenBreakUsed(state, DateTime.Now);
             warning.Text = selectedTier switch
             {
                 0 => "You can end this lock after a confirmation.",
-                1 => "You can add rules or extend time. You cannot cancel.",
-                _ => "No cancellation or break. Maximum 24 hours. Type LOCK to continue."
+                1 => "Hard lock: add rules or time. Cannot cancel.",
+                _ => weeklyUsed
+                    ? "Freeze: cannot cancel. Break Off. Max 24 hours. Type LOCK."
+                    : "Freeze: cannot cancel. Break On, 5 min this week. Type LOCK."
             };
+            tierHints[2].Text = TierHint(Tier.Frozen, weeklyUsed);
             for (int i = 0; i < 3; i++)
             {
                 bool on = selectedTier == i;
                 tierButtons[i].Background = Brush(on ? "Selected" : "Hover");
-                tierButtons[i].BorderBrush = Brush(on ? "Accent" : "Line");
+                tierButtons[i].BorderBrush = Brush(on ? "Accent" : TierColor((Tier)i));
             }
             emergency.Visibility = selectedTier == 1 ? Visibility.Visible : Visibility.Collapsed;
             frozenConfirm.Visibility = selectedTier == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -265,7 +271,7 @@ public partial class MainWindow
                         durationText = duration.Text;
                     }
                     if (level == Tier.Frozen && totalSeconds > LockDuration.FrozenLimit)
-                        throw new ArgumentException("Frozen locks allow up to 24 hours.");
+                        throw new ArgumentException("Freeze allows up to 24 hours.");
                 }
                 var opts = new LockOptions(totalSeconds / 60, level, config, level == Tier.Heavy && emergency.IsChecked == true,
                     frozen.Text, Seconds: totalSeconds % 60);
@@ -321,13 +327,13 @@ public partial class MainWindow
         {
             if (s.Tier == Tier.Heavy)
             {
-                content.Children.Add(Label("Type LOCK to upgrade to Frozen and forfeit all passes"));
+                content.Children.Add(Label("Type LOCK to upgrade to Freeze and forfeit breaks"));
                 content.Children.Add(confirm.Space(b: 9));
             }
             var next = s.Tier == Tier.Standard ? Tier.Heavy : Tier.Frozen;
-            content.Children.Add(Btn("Upgrade to " + next, () => Run(new(Op.Upgrade, s.Id, Options: new(Tier: next, Confirmation: confirm.Text)))).Space(b: 9));
+            content.Children.Add(Btn("Upgrade to " + TierName(next), () => Run(new(Op.Upgrade, s.Id, Options: new(Tier: next, Confirmation: confirm.Text)))).Space(b: 9));
         }
-        if (s.Bank > 0) content.Children.Add(Btn("Forfeit remaining allowance", () => Run(new(Op.Forfeit, s.Id))).Space(b: 9));
+        if (s.Bank > 0 && s.Tier != Tier.Frozen) content.Children.Add(Btn("Forfeit remaining allowance", () => Run(new(Op.Forfeit, s.Id))).Space(b: 9));
         if (s.Tier == Tier.Standard)
             content.Children.Add(Btn("End Standard lock", () =>
             {

@@ -26,7 +26,7 @@ You can also run `.\scripts\Install-IronLock.ps1`. It downloads the latest insta
 2. Turn a preset off, or add more apps and websites, if you want a different set. Turn **Shopping** on to block main shopping sites and apps.
 3. Save your work. A lock can close matching apps without asking.
 4. On the dashboard, choose a short time and click **Start lock**. In the confirmation window, tap a length and keep **Standard** selected. **More options** can end the lock at a clock time such as 3:18 PM, allow an emergency unlock, or allow short breaks.
-5. Standard locks can be ended after a confirmation. Heavy and Frozen are stricter.
+5. Standard locks can be ended after a confirmation. Hard lock cannot be cancelled. Freeze cannot be cancelled, lasts up to 24 hours, and allows one 5-minute break each week.
 
 Full protection changes this PC’s hosts file and browser policies while a lock is active. Use that mode on a personal computer. This-account protection closes blocked tabs while the tray is running.
 
@@ -49,7 +49,7 @@ Nothing is uploaded. The only network use is an update check you start in Settin
 
 ## Uninstall
 
-Use **Windows Settings → Apps → IronLock → Uninstall**. Full protection asks for administrator approval. Restart browsers if a site still looks blocked.
+Use **Windows Settings → Apps → IronLock → Uninstall**. Full protection asks for administrator approval. Cleanup removes study-mode browser blocks and the IronLock hosts section, including after a This account reinstall. Restart browsers if a site still looks blocked.
 
 ## Build from source
 

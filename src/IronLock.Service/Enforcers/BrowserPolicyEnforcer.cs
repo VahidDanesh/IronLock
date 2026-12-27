@@ -62,6 +62,90 @@ internal sealed class BrowserPolicyEnforcer(StateRepository repo)
                 RefreshPolicyEx(true, 0);
             });
         if (errors.Count > 0) throw new IOException("Browser policy: " + errors[0].Message);
+        // A finished or missing lock must not leave the study-mode block-all rule,
+        // even when the ownership journal is gone or no longer matches.
+        if (!StudyModeLeftovers.PlanNeedsStudyBlock(plan))
+            RemoveStudyLeftovers();
+    }
+
+    internal static bool HasStudyLeftovers()
+    {
+        foreach (var browser in Chromium)
+            if (ContainsValue(Policies + browser + @"\URLBlocklist", StudyModeLeftovers.ChromiumBlock))
+                return true;
+        return ContainsValue(Policies + @"Mozilla\Firefox\WebsiteFilter\Block", StudyModeLeftovers.FirefoxBlock);
+    }
+
+    // Remove only the study-mode block-all value and the allow list paired with it.
+    // Other administrator values stay in place.
+    internal static bool RemoveStudyLeftovers()
+    {
+        bool changed = false;
+        foreach (var browser in Chromium)
+            changed |= RemoveStudyPair(Policies + browser + @"\URLBlocklist",
+                Policies + browser + @"\URLAllowlist", StudyModeLeftovers.ChromiumBlock);
+        changed |= RemoveStudyPair(Policies + @"Mozilla\Firefox\WebsiteFilter\Block",
+            Policies + @"Mozilla\Firefox\WebsiteFilter\Exceptions", StudyModeLeftovers.FirefoxBlock);
+        if (changed)
+            _ = Task.Run(() =>
+            {
+                SendMessageTimeout(new(0xffff), 0x1a, IntPtr.Zero, "Policy", 2, 100, out _);
+                RefreshPolicyEx(true, 0);
+            });
+        return changed;
+    }
+
+    private static bool ContainsValue(string path, string value)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(path);
+        return key != null && key.GetValueNames().Any(name => Equals(key.GetValue(name), value));
+    }
+
+    private static bool RemoveStudyPair(string blockPath, string allowPath, string blockAll)
+    {
+        bool changed = DeleteMatching(blockPath, blockAll, out bool hadBlockAll);
+        if (hadBlockAll) changed |= DeleteAllStrings(allowPath);
+        DeleteEmptyKey(blockPath);
+        DeleteEmptyKey(allowPath);
+        return changed;
+    }
+
+    private static bool DeleteMatching(string path, string value, out bool found)
+    {
+        found = false;
+        using var key = Registry.LocalMachine.OpenSubKey(path, true);
+        if (key == null) return false;
+        bool changed = false;
+        foreach (string name in key.GetValueNames())
+        {
+            if (!Equals(key.GetValue(name), value)) continue;
+            found = true;
+            key.DeleteValue(name, false);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static bool DeleteAllStrings(string path)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(path, true);
+        if (key == null) return false;
+        bool changed = false;
+        foreach (string name in key.GetValueNames())
+        {
+            if (key.GetValue(name) is not string) continue;
+            key.DeleteValue(name, false);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static void DeleteEmptyKey(string path)
+    {
+        using (var key = Registry.LocalMachine.OpenSubKey(path))
+            if (key == null || key.ValueCount != 0 || key.SubKeyCount != 0) return;
+        Registry.LocalMachine.DeleteSubKey(path, false);
+        DeleteEmptyParents(path);
     }
 
     private bool HasExternalValues(string path)

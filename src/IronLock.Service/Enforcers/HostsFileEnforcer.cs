@@ -28,17 +28,58 @@ internal sealed class HostsFileEnforcer : IDisposable
 
     private void Changed(object sender, FileSystemEventArgs e) => Interlocked.Exchange(ref dirty, 1);
 
+    internal static bool HasLeftoverSection()
+    {
+        if (!File.Exists(FilePath)) return false;
+        return File.ReadAllBytes(FilePath).AsSpan()
+            .IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.Start)) >= 0;
+    }
+
+    // Remove the IRONLOCK hosts section even when this install no longer owns it.
+    internal static bool RemoveLeftoverSection()
+    {
+        bool exists = File.Exists(FilePath);
+        if (!exists) return false;
+        if (File.GetAttributes(FilePath).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("Refusing to replace a redirected hosts file.");
+        byte[] old = File.ReadAllBytes(FilePath);
+        if (old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.Start)) < 0 &&
+            old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.End)) < 0)
+            return false;
+        byte[] bytes = HostsFileRewriter.Rewrite(old, []);
+        if (old.AsSpan().SequenceEqual(bytes)) return false;
+        Replace(FilePath, true, old, bytes);
+        DnsFlushResolverCache();
+        return true;
+    }
+
     public void Apply(string[] hosts)
     {
-        if (hosts.Length == 0 && !managed) return;
+        if (hosts.Length == 0)
+        {
+            RemoveLeftoverSection();
+            if (managed)
+            {
+                repo.Save("hosts-managed", false);
+                managed = false;
+            }
+            return;
+        }
         bool exists = File.Exists(FilePath);
         if (exists && File.GetAttributes(FilePath).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("Refusing to replace a redirected hosts file.");
         byte[] old = exists ? File.ReadAllBytes(FilePath) : [];
         if (!managed)
         {
-            if (old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.Start)) >= 0)
-                throw new IOException("An unowned IronLock hosts section already exists.");
+            // A leftover section from an earlier install is not a reason to keep
+            // blocking. Remove it, then take ownership for the current lock.
+            if (old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.Start)) >= 0 ||
+                old.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(HostsFileRewriter.End)) >= 0)
+            {
+                RemoveLeftoverSection();
+                exists = File.Exists(FilePath);
+                old = exists ? File.ReadAllBytes(FilePath) : [];
+            }
             repo.Save("hosts-managed", true);
             managed = true;
         }
@@ -47,11 +88,6 @@ internal sealed class HostsFileEnforcer : IDisposable
         {
             Replace(FilePath, exists, old, bytes);
             DnsFlushResolverCache();
-        }
-        if (hosts.Length == 0)
-        {
-            repo.Save("hosts-managed", false);
-            managed = false;
         }
     }
 

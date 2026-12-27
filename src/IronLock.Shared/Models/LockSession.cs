@@ -19,7 +19,7 @@ public sealed class LockSession
     public bool Emergency { get; set; }
     public int Duration { get; set; }
     public int Remaining { get; set; }
-    public Allowance Pass { get; init; } = new();
+    public Allowance Pass { get; set; } = new();
     public int Bank { get; set; }
     public int Uses { get; set; }
     public int Cooldown { get; set; }

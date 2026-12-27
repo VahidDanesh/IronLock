@@ -23,4 +23,4 @@ While a lock or daily limit is active, IronLock inspects running processes that 
 
 ## Uninstall
 
-Uninstall from Windows Installed apps. A full install stops the service and restores IronLock-managed hosts and browser policy entries. A this-account install stops the user worker. Timer and optional usage files remain until you delete `%LocalAppData%\IronLock`.
+Uninstall from Windows Installed apps. A full install stops the service and restores IronLock-managed hosts and browser policy entries, including a leftover study-mode block-all rule. A this-account install stops the user worker and asks for administrator approval if a leftover machine website block is still present. Timer and optional usage files remain until you delete `%LocalAppData%\IronLock`.
