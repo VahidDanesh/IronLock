@@ -44,6 +44,23 @@ public sealed class HostsFileEnforcerTests : IDisposable
     }
 
     [Fact]
+    public async Task TransientSharingViolationRetriesAndSucceeds()
+    {
+        File.WriteAllBytes(Hosts, Original);
+        var blocked = HostsFileRewriter.Rewrite(Original, ["example.org"]);
+        var hold = Task.Run(async () =>
+        {
+            using var reader = File.Open(Hosts, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            await Task.Delay(120);
+        });
+        await Task.Delay(25);
+        HostsFileEnforcer.Replace(Hosts, true, Original, blocked);
+        await hold;
+        Assert.Contains("0.0.0.0 example.org", File.ReadAllText(Hosts));
+        Assert.Single(folder.GetFiles());
+    }
+
+    [Fact]
     public void FailureToReplaceRestoresReadOnlyAndKeepsOriginal()
     {
         File.WriteAllBytes(Hosts, Original);

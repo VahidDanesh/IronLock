@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -20,7 +21,31 @@ public partial class MainWindow : Window
     private int page;
     private bool busy, online, observing;
     private string signature = "";
+    private string? webSignature;
     private long? lastNotice;
+
+    private const uint ForcePolicyRefresh = 1;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, string lParam,
+        uint flags, uint timeout, out IntPtr result);
+    [DllImport("userenv.dll")]
+    private static extern bool RefreshPolicyEx(bool machine, uint options);
+
+    private static void BroadcastPolicyChange()
+    {
+        // IronLock.Service runs in Session 0 where HWND_BROADCAST does not reach
+        // desktop browsers. Chrome also ignores non-forced refreshes and raw
+        // WM_SETTINGCHANGE alone; RefreshPolicyEx(true, RP_FORCE) reloads URLBlocklist.
+        try { SendMessageTimeout(new(0xffff), 0x1a, IntPtr.Zero, "Policy", 2, 250, out _); }
+        catch (Exception) { }
+        try { RefreshPolicyEx(true, ForcePolicyRefresh); }
+        catch (Exception) { }
+    }
+
+    private static string WebFingerprint(State snapshot) => string.Join('|',
+        snapshot.Sessions.Select(s => s.Effective)
+            .Select(p => $"{p.Study}:{string.Join(',', p.Sites)}:{string.Join(',', p.Exceptions)}"));
     private TimerRing? ring;
     private string durationText = "60";
     private TextBlock? allowance;
@@ -114,7 +139,11 @@ public partial class MainWindow : Window
         observing = true;
         try
         {
-            var result = await Task.Run(() => BrowserTabSweeper.Observe(snapshot, () => state));
+            var result = await Task.Run(() => BrowserTabSweeper.Observe(snapshot, () =>
+            {
+                try { return client.Send(new(Op.Status)).GetAwaiter().GetResult(); }
+                catch (Exception) { return state; }
+            }));
             if (snapshot.Budgets.Count > 0) await client.Send(new(Op.Foreground, Items: result.Profiles));
             if (result.Closed) await client.Send(new(Op.TabBlocked));
         }
@@ -146,6 +175,10 @@ public partial class MainWindow : Window
         ServiceDot.Fill = Brush(client.Local || client.UserMode || !ok ? "Amber" : "Green");
         Problem.Text = next.Health;
         Banner.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
+        string nextWeb = WebFingerprint(next);
+        if (!test && !client.Local && !client.UserMode && webSignature != null && webSignature != nextWeb)
+            _ = Task.Run(BroadcastPolicyChange);
+        webSignature = nextWeb;
         string fingerprint = string.Join('|', state.Sessions.Select(s => $"{s.Id}{s.ActivePass}{s.EscapeWait == 0}{s.Cooldown == 0}"));
         if (redraw || fingerprint != signature)
         {

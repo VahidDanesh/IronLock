@@ -6,6 +6,8 @@ public static partial class DomainNormalizer
 {
     [GeneratedRegex(@"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$")]
     private static partial Regex Host();
+    [GeneratedRegex(@"^[^/:]+:[0-9]{1,5}(?:/|$)")]
+    private static partial Regex HostWithPort();
     public static string Normalize(string input)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
@@ -15,8 +17,10 @@ public static partial class DomainNormalizer
         if (s.StartsWith("*.")) s = s[2..];
         if (s.EndsWith('*')) s = s[..^1];
         if (s.Length > 512 || s.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)) ||
-            s.IndexOfAny(['#', '?', '\\', '@', ':', '*']) >= 0 ||
+            s.IndexOfAny(['#', '?', '\\', '@', '*']) >= 0 ||
+            (s.Contains(':') && !HostWithPort().IsMatch(s)) ||
             !Uri.TryCreate("https://" + s, UriKind.Absolute, out var uri) ||
+            (s.Contains(':') && uri.Port <= 0) ||
             !Host().IsMatch(uri.IdnHost) || uri.IdnHost.Length > 253 ||
             uri.IdnHost.EndsWith(".localhost") || uri.AbsolutePath.Contains('@'))
             throw new ArgumentException("Enter a domain or path like reddit.com/r/all, without query parameters.");
@@ -38,15 +42,27 @@ public static partial class DomainNormalizer
     public static string Firefox(string rule) => rule == "*" ? "*://*/*" :
         "*://*." + rule + (rule.Contains('/') ? "*" : "/*");
 
-    public static string? Suggest(string rule) => rule.ToLowerInvariant() switch
+    public static string? Suggest(string rule)
     {
-        "twitter.com" => "x.com",
-        "x.com" => "twitter.com",
-        "telegram.org" => "t.me",
-        "instagram.com" => "instagr.am",
-        "whatsapp.com" => "wa.me",
-        _ => null
-    };
+        var key = rule.Trim().ToLowerInvariant();
+        if (key.StartsWith("https://", StringComparison.Ordinal)) key = key[8..];
+        else if (key.StartsWith("http://", StringComparison.Ordinal)) key = key[7..];
+        var host = key.Split('/', '?', '#')[0];
+        if (host.StartsWith("www.", StringComparison.Ordinal))
+        {
+            var bare = host[4..];
+            if (bare.Contains('.')) return bare;
+        }
+        return host switch
+        {
+            "twitter.com" => "x.com",
+            "x.com" => "twitter.com",
+            "telegram.org" => "t.me",
+            "instagram.com" => "instagr.am",
+            "whatsapp.com" => "wa.me",
+            _ => null
+        };
+    }
 }
 
 public sealed record EnforcementPlan(AppRule[] Apps, string[] Block, string[] Allow, string[] Hosts)
@@ -60,9 +76,12 @@ public sealed record EnforcementPlan(AppRule[] Apps, string[] Block, string[] Al
         var blocks = profiles.Any(p => p.Study) ? sites.Prepend("*").ToArray() : sites;
         if (blocks.Length > 1000 || allow.Length > 1000)
             throw new ArgumentException("Browser policies accept up to 1,000 rules. Reduce the list.");
+        string[] prefixes = ["", "www.", "m.", "mobile.", "api.", "web.", "old.", "new.", "sh.",
+            "music.", "studio.", "pro.", "vm.", "vt.", "webk.", "webz.", "chat.", "jobs.", "smile."];
+        var allowHosts = allow.Select(e => e.Split('/')[0]).Distinct().ToArray();
         var hosts = sites.Where(s => !s.Contains('/'))
-            .SelectMany(s => new[] { "", "www.", "m.", "mobile.", "api.", "web." }.Select(prefix => prefix + s))
-            .Where(h => h.Length <= 253 && !allow.Any(e => e.Split('/')[0] == h || DomainNormalizer.Matches(e, h)))
+            .SelectMany(s => s.StartsWith("www.", StringComparison.Ordinal) ? [s] : prefixes.Select(prefix => prefix + s))
+            .Where(h => h.Length <= 253 && !allowHosts.Any(eHost => DomainNormalizer.Matches(eHost, h)))
             .Distinct().Order(StringComparer.Ordinal).ToArray();
         return new(profiles.SelectMany(p => p.Apps).Distinct().ToArray(), blocks, allow, hosts);
     }

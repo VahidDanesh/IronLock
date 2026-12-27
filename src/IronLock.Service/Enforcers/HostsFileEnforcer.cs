@@ -117,6 +117,12 @@ internal sealed class HostsFileEnforcer : IDisposable
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
+    private static bool IsSharingViolation(IOException ex)
+    {
+        int code = ex.HResult & 0xFFFF;
+        return code is 32 or 33; // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+    }
+
     private static void Commit(string temp, string path, FileAttributes original)
     {
         // Windows denies replacement of a read-only destination even for SYSTEM.
@@ -126,7 +132,18 @@ internal sealed class HostsFileEnforcer : IDisposable
         if (readOnly) File.SetAttributes(path, original & ~FileAttributes.ReadOnly);
         try
         {
-            File.Replace(temp, path, backup);
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Replace(temp, path, backup);
+                    break;
+                }
+                catch (IOException ex) when (attempt < 5 && IsSharingViolation(ex))
+                {
+                    Thread.Sleep(60 * attempt);
+                }
+            }
         }
         catch
         {

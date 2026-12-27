@@ -244,9 +244,43 @@ public class CoreTests
     public void HandlesExceptions()
     {
         var p = new BlockProfile { Sites = ["reddit.com"], Exceptions = ["reddit.com/r/matlab"] }.Normalize();
-        Assert.DoesNotContain("reddit.com", EnforcementPlan.From([p]).Hosts);
+        var hosts = EnforcementPlan.From([p]).Hosts;
+        Assert.DoesNotContain("reddit.com", hosts);
+        Assert.DoesNotContain("www.reddit.com", hosts);
+        Assert.DoesNotContain("m.reddit.com", hosts);
+        Assert.DoesNotContain("old.reddit.com", hosts);
+        Assert.DoesNotContain("new.reddit.com", hosts);
+        Assert.DoesNotContain("sh.reddit.com", hosts);
         Assert.False(p.Blocks("www.reddit.com/r/matlab"));
         Assert.True(p.Blocks("www.reddit.com/r/all"));
+
+        var wwwOnly = new BlockProfile { Sites = ["reddit.com"], Exceptions = ["www.reddit.com/r/matlab"] }.Normalize();
+        var wwwHosts = EnforcementPlan.From([wwwOnly]).Hosts;
+        Assert.DoesNotContain("www.reddit.com", wwwHosts);
+        Assert.Contains("m.reddit.com", wwwHosts);
+        Assert.Contains("old.reddit.com", wwwHosts);
+    }
+
+    [Fact]
+    public void SubdomainsAndPortsNormalizeAndExpandCleanly()
+    {
+        Assert.Equal("example.com/path", DomainNormalizer.Normalize("https://example.com:443/path"));
+        Assert.Equal("example.com", DomainNormalizer.Normalize("example.com:8080"));
+        Assert.Equal("www.reddit.com/r/all", DomainNormalizer.Normalize("http://www.reddit.com:443/r/all/"));
+        Assert.Equal("amazon.com", DomainNormalizer.Suggest("https://www.amazon.com/gp/cart"));
+        Assert.Equal("reddit.com", DomainNormalizer.Suggest("www.reddit.com"));
+        Assert.Null(DomainNormalizer.Suggest("www.com"));
+
+        var hosts = EnforcementPlan.From([new BlockProfile { Sites = ["reddit.com", "youtube.com", "telegram.org", "www.linkedin.com"] }]).Hosts;
+        Assert.Contains("new.reddit.com", hosts);
+        Assert.Contains("sh.reddit.com", hosts);
+        Assert.Contains("music.youtube.com", hosts);
+        Assert.Contains("studio.youtube.com", hosts);
+        Assert.Contains("webk.telegram.org", hosts);
+        Assert.Contains("webz.telegram.org", hosts);
+        Assert.Contains("www.linkedin.com", hosts);
+        Assert.DoesNotContain("www.www.linkedin.com", hosts);
+        Assert.DoesNotContain("m.www.linkedin.com", hosts);
     }
 
     [Theory]
@@ -257,6 +291,11 @@ public class CoreTests
     [InlineData("youtube.com/foo/..")]
     [InlineData("*")]
     [InlineData("x.com#foo")]
+    [InlineData("example.com:0")]
+    [InlineData("example.com:99999")]
+    [InlineData("example.com:abc")]
+    [InlineData("ftp://example.com")]
+    [InlineData("javascript:alert(1)")]
     public void RejectMalformed(string name) => Assert.Throws<ArgumentException>(() => DomainNormalizer.Normalize(name));
 
     [Theory]
