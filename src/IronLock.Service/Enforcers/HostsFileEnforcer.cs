@@ -110,7 +110,11 @@ internal sealed class HostsFileEnforcer : IDisposable
                 if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(old))
                     throw new IOException("Concurrent hosts update. Retrying.");
                 Commit(temp, path, original);
-                new FileInfo(path).SetAccessControl(security);
+                // ReplaceFileW preserves the original DACL including inherited flags;
+                // only reapply explicitly when the DACL is protected, since
+                // SetAccessControl flattens inherited ACEs to explicit ones on some hosts.
+                if (security.AreAccessRulesProtected)
+                    new FileInfo(path).SetAccessControl(security);
             }
             else File.Move(temp, path);
         }

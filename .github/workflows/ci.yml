@@ -13,9 +13,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Restore
-        run: dotnet restore IronLock.sln
-      - name: Build
-        run: dotnet build IronLock.sln -c Release --no-restore
-      - name: Test
-        run: dotnet test IronLock.sln -c Release --no-build --verbosity normal
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build, test, and package installer
+        shell: pwsh
+        run: .\build.ps1 -SkipSmoke
+      - name: Upload dev installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IronLock-dev-installer
+          path: |
+            artifacts/IronLock-Setup-x64.exe
+            artifacts/SHA256SUMS.txt
+          retention-days: 14

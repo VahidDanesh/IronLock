@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag matches Directory.Build.props version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $tagVersion = $tag.TrimStart('v')
+          [xml]$props = Get-Content -LiteralPath 'Directory.Build.props'
+          $propsVersion = $props.Project.PropertyGroup.Version
+          if ($tagVersion -ne $propsVersion) {
+            throw "Tag $tag does not match Directory.Build.props version $propsVersion."
+          }
+          "APP_VERSION=$propsVersion" >> $env:GITHUB_ENV
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build, test, and package installer
+        shell: pwsh
+        run: .\build.ps1 -SkipSmoke
+      - name: Prepare release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath 'artifacts\IronLock-Setup-x64.exe').Hash
+          $generated = (gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="${{ github.ref_name }}" --jq .body)
+          @"
+          $generated
+
+          ## Install
+
+          Download ``IronLock-Setup-x64.exe`` and run it on your Windows desktop.
+
+          If IronLock is already installed, open **Settings** and click **Check for updates**.
+
+          Setup asks how to install:
+
+          - **Full protection** needs administrator approval. It installs a Windows service and can block apps and websites even after the window is closed.
+          - **This account only** does not need administrator approval. It closes matching apps and blocked browser tabs while IronLock is running.
+
+          The installer is unsigned, so Windows may show a warning. Compare the file hash with ``SHA256SUMS.txt``.
+
+          SHA-256 for ``IronLock-Setup-x64.exe``:
+
+          ``$sha``
+
+          This project is based on [po-azarakhsh/IronLocker](https://github.com/po-azarakhsh/IronLocker).
+          "@ | Set-Content -LiteralPath 'release-notes.md' -Encoding utf8
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            --verify-tag `
+            --latest `
+            --title "IronLock $env:APP_VERSION" `
+            --notes-file 'release-notes.md' `
+            'scripts/Install-IronLock.ps1' `
+            'artifacts/IronLock-Setup-x64.exe' `
+            'artifacts/SHA256SUMS.txt'
